@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis Engine Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: an engineer's bench: precise, quiet, the output is the hero.
+   IDEA: a terminal next to a control panel: knobs on the left, printout on the right, source drawers below.
+   PICTURE: the live console printout of jarvis_inventory.py, re-run on every adjustment.
+   COLOUR and TYPE: white, ink, ultramarine accent, red for errors and late; Spectral titles, Inter UI, JetBrains Mono for code.
+   LAYOUT: header + status; controls | console; file editors full width. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#5d6170,#9da1b4);--line:light-dark(#e3e5ec,#262838);--panel:light-dark(#f5f6fa,#151726);--acc:light-dark(#1d2bd8,#7f8cff);--red:light-dark(#c62828,#ff6b6b);--con:light-dark(#0f1220,#07080f);--coni:#e6e8f2}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}.wrap{max-width:1360px;margin:0 auto}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4vw,42px)}h2{font-size:22px;margin-bottom:10px}
+.note{font-size:13px;color:var(--mut)}.sub{color:var(--mut);margin:8px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+.chip{display:inline-flex;align-items:center;gap:8px;font-size:14px;padding:6px 12px;border-radius:99px;background:var(--panel)}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--mut)}.chip.ok i{background:#1a9b5a}.chip.err i{background:var(--red)}
+.grid{display:grid;grid-template-columns:minmax(0,430px) minmax(0,1fr);grid-template-areas:"cmd con" "adj con";grid-template-rows:auto 1fr;column-gap:20px;align-items:start}.grid>.card{margin-bottom:16px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+button,select,input,textarea{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;white-space:nowrap}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.sm{min-height:34px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{font-size:13px;color:var(--mut);display:block}
+.f2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.full{grid-column:1/-1}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:40px}.chk input{width:20px;min-height:20px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.cli{font:13px/1.4 "JetBrains Mono",ui-monospace,monospace;background:var(--panel);border-radius:8px;padding:8px 10px;overflow-x:auto;white-space:pre;margin-top:10px}
+.console{background:var(--con);color:var(--coni);border-radius:12px;overflow:hidden;position:sticky;top:12px}
+.console .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:10px 14px;border-bottom:1px solid #262838;font-size:13px;color:#9da1b4}
+.console pre{margin:0;padding:16px;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;min-height:440px;max-height:78vh;overflow:auto;white-space:pre}
+.console .e{color:#ff8a8a}.console .w{color:#ffcf6b}.console .g{color:#8fb3ff}
+.console button{background:transparent;color:#e6e8f2;border-color:#3a3d55}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:6px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}th{font-size:13px;color:var(--mut);font-weight:600}
+td input{min-height:36px}td.r{text-align:right}td input[type=number]{width:90px;text-align:right}
+.scroll{overflow-x:auto}
+.files .tabs button .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--acc);margin-left:6px;vertical-align:2px}
+textarea.code{width:100%;min-height:520px;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;padding:14px;border-radius:10px;border:1px solid var(--line);background:var(--panel);tab-size:4;white-space:pre;overflow:auto;resize:vertical}
+.msg{font-size:13px}.msg.err{color:var(--red)}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr);grid-template-areas:"cmd" "con" "adj"}.console{margin-bottom:16px}.console{position:static}.console pre{min-height:300px}}
+@media(max-width:600px){.f2{grid-template-columns:minmax(0,1fr)}textarea.code{min-height:380px}}
+</style></head><body>
+<header class="band" style="padding-bottom:8px"><div class="wrap top">
+  <div><h1>Jarvis engine workbench</h1>
+  <p class="sub">Runs the real <code>jarvis_inventory.py</code> in your browser. Adjust settings, BOMs, prices, stock or the code itself; the output re-runs instantly. Prices are hard-coded in bom.json; every part has the same supplier lead time.</p></div>
+  <span class="chip" id="chip"><i></i><span id="chipT">Loading Python…</span></span>
+</div></header>
+
+<section class="band" style="padding-top:8px"><div class="wrap grid">
+    <div class="card" style="grid-area:cmd">
+      <h2>Run a command</h2>
+      <div class="f2">
+        <div class="full"><label for="cmd">Command</label><select id="cmd">
+          <option value="status">status: buildable tiers + reorder alerts</option>
+          <option value="queue">queue: production schedule</option>
+          <option value="quote">quote: delivery for a new order</option>
+          <option value="curve">curve: delivery days vs order size</option>
+          <option value="shipments">shipments: open PO shipments</option>
+          <option value="ship">ship: add tracking (splits a PO)</option>
+          <option value="receive">receive: mark a shipment received</option>
+          <option value="add-order">add-order: put an order in the queue</option>
+          <option value="defect">defect: log defective parts</option>
+          <option value="export">export: full control-room record</option>
+        </select></div>
+        <div id="args" class="full f2"></div>
+        <div><label for="asof">As of (blank = now)</label><input id="asof" type="datetime-local"></div>
+        <div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="asjson"> JSON output</label></div>
+      </div>
+      <p class="note" id="wnote" hidden style="margin:10px 0 0">This command changes control_room_export.json. It runs only when you press Run.</p>
+      <div class="btns" style="margin-top:10px"><button class="pri" id="run" disabled>Run</button><label class="chk"><input type="checkbox" id="auto" checked> Re-run on every change</label></div>
+      <div class="cli" id="cli"></div>
+    </div>
+
+    <div class="card" style="grid-area:adj">
+      <h2>Quick adjustments</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" data-t="set" aria-selected="true">Settings</button>
+        <button role="tab" data-t="min" aria-selected="false">Production min</button>
+        <button role="tab" data-t="bom" aria-selected="false">BOM</button>
+        <button role="tab" data-t="stk" aria-selected="false">Stock</button>
+      </div>
+      <div id="t-set" class="f2">
+        <div><label for="q-base">Baseline (units)</label><input id="q-base" data-s="baseline_units" type="number" min="1"></div>
+        <div><label for="q-rop">Reorder below (units)</label><input id="q-rop" data-s="reorder_point_units" type="number" min="1"></div>
+        <div><label for="q-tr">Transit (days)</label><input id="q-tr" data-s="transit_days" type="number" min="0"></div>
+        <div><label for="q-hpd">Line hours / work day</label><input id="q-hpd" data-s="line_hours_per_day" type="number" min="1" max="24"></div>
+        <div><label for="q-st">Shift starts (hour)</label><input id="q-st" data-s="shift_start_hour" type="number" min="0" max="23"></div>
+        <div><label for="q-lead">Supplier lead time, all parts (days)</label><input id="q-lead" data-s="supplier_lead_time_days" type="number" min="0"></div>
+        <div><label>&nbsp;</label><label class="chk"><input type="checkbox" id="q-shared"> One shared line</label></div>
+      </div>
+      <div id="t-min" hidden><div class="scroll"><table><thead><tr><th>Drone</th><th class="r">Build / unit</th><th class="r">Test / unit</th><th class="r">Pack / 50</th></tr></thead><tbody id="minBody"></tbody></table></div><p class="note">Minutes. Written to <code>production_minutes</code> in the export file.</p></div>
+      <div id="t-bom" hidden>
+        <label for="b-drone">Drone</label><select id="b-drone"></select>
+        <div class="scroll" style="margin-top:8px"><table><thead><tr><th>Part</th><th class="r">Qty / drone</th><th></th></tr></thead><tbody id="bomBody"></tbody></table></div>
+        <div class="f2" style="margin-top:10px"><div><label for="b-add">Add existing part</label><select id="b-add"></select></div><div><label for="b-addq">Qty</label><input id="b-addq" type="number" min="1" value="1"></div></div>
+        <div class="btns" style="margin-top:8px"><button id="b-addgo">Add to BOM</button></div>
+        <details style="margin-top:10px"><summary>New part</summary><div class="f2" style="margin-top:8px"><div><label for="n-id">part_id</label><input id="n-id" placeholder="GPS_M10Q"></div><div><label for="n-name">Name</label><input id="n-name"></div><div><label for="n-q">Qty / drone</label><input id="n-q" type="number" min="1" value="1"></div><div><label for="n-price">Unit price ($)</label><input id="n-price" type="number" min="0" step="0.01" value="0"></div></div><div class="btns" style="margin-top:8px"><button id="n-go">Create part and add</button><span class="msg" id="n-msg"></span></div></details>
+      </div>
+      <div id="t-stk" hidden>
+        <label for="k-part">Part</label><select id="k-part"></select>
+        <div class="f2" style="margin-top:8px">
+          <div><label for="k-oh">On hand</label><input id="k-oh" data-k="on_hand" type="number" min="0"></div>
+          <div><label for="k-df">Defective</label><input id="k-df" data-k="defective" type="number" min="0"></div>
+          <div><label for="k-uc">Unit price ($, hard-coded)</label><input id="k-uc" data-pr="1" type="number" min="0" step="0.01"></div>
+          <div><label for="k-om">Order multiple</label><input id="k-om" data-k="order_multiple" type="number" min="1"></div>
+        </div>
+      </div>
+      <p class="msg" id="adjMsg"></p>
+    </div>
+
+  <div class="console" style="grid-area:con">
+    <div class="bar"><span id="conT">Output</span><span class="btns"><button class="sm" id="copyOut">Copy</button></span></div>
+    <pre id="out" aria-live="polite">Starting Python in your browser (first load downloads about 10 MB)…</pre>
+  </div>
+</div></section>
+
+<section class="band files" style="padding-top:0"><div class="wrap">
+  <h2>Source files</h2>
+  <p class="note" style="margin-top:0">Edit any file, then Apply &amp; run (Ctrl/Cmd+Enter). Edits stay in this browser. Copy a file out to put it back in your project or, for the export file, into the control room's "Load pasted JSON" box.</p>
+  <div class="tabs" role="tablist" id="ftabs">
+    <button role="tab" data-f="py" aria-selected="true">jarvis_inventory.py</button>
+    <button role="tab" data-f="bom" aria-selected="false">bom.json</button>
+    <button role="tab" data-f="state" aria-selected="false">control_room_export.json</button>
+  </div>
+  <textarea class="code" id="ed" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="File editor"></textarea>
+  <div class="btns" style="margin-top:8px"><button class="pri" id="apply">Apply &amp; run</button><button id="copyF">Copy file</button><button id="resetF">Reset this file</button><button id="resetAll">Reset all files</button><span class="msg" id="fMsg"></span></div>
+</div></section>
+
+<script type="text/plain" id="src-py">/*PY*/</script>
+<script type="text/plain" id="src-bom">/*BOM*/</script>
+<script type="text/plain" id="src-state">/*STATE*/</script>
+<script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js"></script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ORIG={py:$("src-py").textContent.replace(/^\n/,""),bom:$("src-bom").textContent.trim(),state:$("src-state").textContent.trim()};
+const NAMES={py:"jarvis_inventory.py",bom:"bom.json",state:"control_room_export.json"};
+let F={...ORIG},cur="py",py=null,busy=false,queued=false;
+try{const s=JSON.parse(localStorage.getItem("jarvis-wb2")||"null");if(s&&s.py)F={...F,...s}}catch(e){}
+const save=()=>{try{localStorage.setItem("jarvis-wb2",JSON.stringify(F))}catch(e){}};
+const J=k=>{try{return JSON.parse(F[k])}catch(e){return null}};
+const putJ=(k,o)=>{F[k]=JSON.stringify(o,null,k==="bom"?2:1);save();if(cur===k)$("ed").value=F[k];markTabs()};
+
+// ---------- command args ----------
+const ARGS={quote:["drone","qty","due"],curve:["drone"],ship:["ship","sqty","carrier","tracking","eta"],receive:["ship"],"add-order":["drone","qty","due"],defect:["part","dqty"]};
+const READ=new Set(["status","queue","quote","curve","shipments"]);
+const argVals={drone:"UI_T100",qty:"50",due:"",ship:"",sqty:"",carrier:"",tracking:"",eta:"",part:"",dqty:"1"};
+function fieldHTML(n){const b=J("bom")||{drones:{},parts:{}},s=J("state")||{purchase_orders:[]};
+  const sel=(id,lab,opts)=>`<div><label for="a-${id}">${lab}</label><select id="a-${id}" data-a="${id}">${opts}</select></div>`,inp=(id,lab,t,ex="")=>`<div><label for="a-${id}">${lab}</label><input id="a-${id}" data-a="${id}" type="${t}" value="${esc(argVals[id])}" ${ex}></div>`;
+  if(n==="drone")return sel(n,"Drone",Object.entries(b.drones).map(([k,d])=>`<option value="${esc(k)}"${k===argVals.drone?" selected":""}>${esc(d.name)}</option>`).join(""));
+  if(n==="qty")return inp(n,"Quantity","number",'min="1"');
+  if(n==="due")return inp(n,"Needed by (optional)","date");
+  if(n==="ship")return`<div class="full">${sel(n,"Shipment",(s.purchase_orders||[]).map(l=>`<option value="${esc(l.id)}"${String(l.id)===argVals.ship?" selected":""}>#${esc(l.id)} · ${esc((b.parts||{})[l.part_id]||l.part_id)} · ${esc(l.qty)} · ${l.tracking?esc(l.carrier+" "+l.tracking):"no tracking"}</option>`).join("")).replace(/^<div>|<\/div>$/g,"")}</div>`;
+  if(n==="sqty")return inp(n,"Qty in shipment (blank = all)","number",'min="1"');
+  if(n==="carrier")return inp(n,"Carrier","text",'placeholder="UPS"');
+  if(n==="tracking")return inp(n,"Tracking number","text");
+  if(n==="eta")return inp(n,"ETA","date");
+  if(n==="part")return sel(n,"Part",Object.entries(b.parts||{}).map(([k,v])=>`<option value="${esc(k)}"${k===argVals.part?" selected":""}>${esc(v)}</option>`).join(""));
+  if(n==="dqty")return inp(n,"Qty defective","number",'min="1"');return""}
+function renderArgs(){const c=$("cmd").value;$("args").innerHTML=(ARGS[c]||[]).map(fieldHTML).join("");for(const el of $("args").querySelectorAll("[data-a]"))argVals[el.dataset.a]=el.value;
+  $("asjson").disabled=!READ.has(c);$("wnote").hidden=isRead();renderCli()}
+function argv(){const c=$("cmd").value,a=argVals,v=["--state","/work/control_room_export.json","--tz",Intl.DateTimeFormat().resolvedOptions().timeZone||"America/Chicago","--utc-offset-min",String(-new Date().getTimezoneOffset())];
+  if($("asof").value)v.push("--now",$("asof").value);v.push(c);
+  if(c==="quote"||c==="add-order"){v.push(a.drone,a.qty||"50");if(a.due)v.push("--due",a.due)}
+  if(c==="curve")v.push(a.drone);
+  if(c==="ship"){v.push(a.ship);if(a.sqty)v.push("--qty",a.sqty);v.push("--carrier",a.carrier,"--tracking",a.tracking||"?","--eta",a.eta||"")}
+  if(c==="receive")v.push(a.ship);if(c==="defect")v.push(a.part,a.dqty||"1");
+  if(READ.has(c)&&$("asjson").checked)v.push("--json");return v}
+const q=s=>/^[\w.\/:+-]+$/.test(s)?s:`"${s.replace(/"/g,'\\"')}"`;
+function renderCli(){$("cli").textContent="python jarvis_inventory.py "+argv().filter((x,i,arr)=>!(["--tz","--utc-offset-min"].includes(x)||["--tz","--utc-offset-min"].includes(arr[i-1]))).map(x=>x==="/work/control_room_export.json"?"control_room_export.json":q(x)).join(" ")}
+$("cmd").addEventListener("change",()=>{renderArgs();if(READ.has($("cmd").value)||$("cmd").value==="export")run()});
+$("args").addEventListener("input",e=>{const k=e.target.dataset.a;if(!k)return;argVals[k]=e.target.value;renderCli();if(READ.has($("cmd").value))autoRun()});
+for(const id of["asof","asjson"])$(id).addEventListener("input",()=>{renderCli();autoRun()});
+$("run").addEventListener("click",run);
+
+// ---------- python ----------
+const RUNNER=`
+import sys, io, contextlib, runpy, traceback
+buf = io.StringIO()
+with contextlib.redirect_stdout(buf), contextlib.redirect_stderr(buf):
+    try:
+        ns = runpy.run_path('/work/jarvis_inventory.py', run_name='jarvis_workbench')
+        ns['main'](list(ARGV))
+    except SystemExit as e:
+        if e.code not in (None, 0): print(e.code)
+    except Exception:
+        traceback.print_exc()
+buf.getvalue()`;
+function colorize(t){return esc(t).split("\n").map(l=>/Traceback|Error|^\s+File |LATE|Unknown/.test(l)?`<span class="e">${l}</span>`:/REORDER|delayed|Overdue|no tracking|estimate/.test(l)?`<span class="w">${l}</span>`:/^[A-Z][A-Z \-:]{6,}/.test(l)?`<span class="g">${l}</span>`:l).join("\n")}
+async function run(){if(!py)return;if(busy){queued=true;return}busy=true;$("run").disabled=true;
+  const c=$("cmd").value,t0=performance.now();
+  try{py.FS.mkdirTree("/work");for(const k of["py","bom","state"])py.FS.writeFile("/work/"+NAMES[k],F[k]);
+    const v=argv();py.globals.set("ARGV",py.toPy(v));const out=await py.runPythonAsync(RUNNER);
+    $("out").innerHTML=colorize(out||"(no output)");
+    const st=py.FS.readFile("/work/control_room_export.json",{encoding:"utf8"});
+    if(st!==F.state){F.state=st;save();if(cur==="state")$("ed").value=st;markTabs();renderAdj();renderArgs();$("fMsg").textContent="control_room_export.json was updated by the command."}
+    $("conT").textContent=`Output · ${c} · ${Math.round(performance.now()-t0)} ms`;setChip("ok","Ready")}
+  catch(e){$("out").innerHTML=`<span class="e">${esc(String(e))}</span>`;setChip("err","Error")}
+  busy=false;$("run").disabled=false;if(queued){queued=false;run()}}
+const isRead=()=>READ.has($("cmd").value)||$("cmd").value==="export";
+function runIfRead(msgEl){if(isRead())run();else msgEl.textContent+=` Press Run to execute "${$("cmd").value}".`}
+let tmr;const autoRun=()=>{if(!$("auto").checked)return;clearTimeout(tmr);tmr=setTimeout(()=>{if(READ.has($("cmd").value)||$("cmd").value==="export")run()},250)};
+const setChip=(c,t)=>{$("chip").className="chip "+c;$("chipT").textContent=t};
+async function boot(){try{if(typeof loadPyodide!=="function")throw new Error("Python runtime could not be loaded from the CDN.");
+  setChip("","Loading Python…");py=await loadPyodide({indexURL:"https://cdn.jsdelivr.net/pyodide/v0.26.4/full/"});
+  try{await py.loadPackage("tzdata")}catch(e){}
+  setChip("ok","Ready · Python "+py.runPython("import sys;sys.version.split()[0]"));$("run").disabled=false;run()}
+  catch(e){setChip("err","Python failed to load");$("out").innerHTML=`<span class="e">${esc(e.message||e)}</span>\nYou can still edit the files and copy them out.`}}
+
+// ---------- quick adjustments ----------
+document.querySelectorAll("[data-t]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[data-t]").forEach(x=>{x.setAttribute("aria-selected",x===b);$("t-"+x.dataset.t).hidden=x!==b})}));
+function adjErr(m){$("adjMsg").textContent=m;$("adjMsg").className="msg err"}
+function renderAdj(){const s=J("state"),b=J("bom");$("adjMsg").textContent="";
+  if(!s||!b){adjErr(`${!s?"control_room_export.json":"bom.json"} isn't valid JSON right now; fix it in the editor below.`);return}
+  const st=s.settings||{};for(const el of document.querySelectorAll("[data-s]"))el.value=st[el.dataset.s]??"";$("q-shared").checked=st.shared_line!==false;
+  const pm=s.production_minutes||{};$("minBody").innerHTML=Object.entries(b.drones).map(([k,d])=>`<tr><td>${esc(d.name)}</td>${["build_per_unit","flight_test_per_unit","pack_per_50"].map(f=>`<td class="r"><input type="number" min="0" step="0.5" data-m="${f}" data-k="${esc(k)}" value="${esc((pm[k]||{})[f]??"")}" aria-label="${f}"></td>`).join("")}</tr>`).join("");
+  const bd=$("b-drone").value&&b.drones[$("b-drone").value]?$("b-drone").value:Object.keys(b.drones)[0];
+  $("b-drone").innerHTML=Object.entries(b.drones).map(([k,d])=>`<option value="${esc(k)}"${k===bd?" selected":""}>${esc(d.name)}</option>`).join("");
+  const bom=b.drones[bd].bom,use={};for(const d of Object.values(b.drones))for(const p in d.bom)use[p]=(use[p]||0)+1;
+  $("bomBody").innerHTML=Object.entries(bom).map(([p,qv])=>`<tr><td>${esc(b.parts[p]||p)}${use[p]>1?' <span class="note">· shared</span>':""}</td><td class="r"><input type="number" min="1" data-bp="${esc(p)}" value="${esc(qv)}" aria-label="Qty"></td><td><button class="sm" data-rm="${esc(p)}" aria-label="Remove">✕</button></td></tr>`).join("");
+  $("b-add").innerHTML=Object.entries(b.parts).filter(([p])=>!(p in bom)).map(([p,n])=>`<option value="${esc(p)}">${esc(n)}</option>`).join("");
+  const kp=$("k-part").value&&b.parts[$("k-part").value]?$("k-part").value:Object.keys(b.parts)[0];
+  $("k-part").innerHTML=Object.entries(b.parts).map(([p,n])=>`<option value="${esc(p)}"${p===kp?" selected":""}>${esc(n)}</option>`).join("");
+  const inv=(s.inventory||{})[kp]||{};for(const el of document.querySelectorAll("[data-k]"))el.value=inv[el.dataset.k]??"";$("k-uc").value=(b.prices||{})[kp]??0;
+  if(st.supplier_lead_time_days==null)$("q-lead").value=b.supplier_lead_time_days??28}
+function editState(fn){const s=J("state");if(!s)return adjErr("control_room_export.json isn't valid JSON.");fn(s);putJ("state",s);autoRun()}
+function editBom(fn){const b=J("bom");if(!b)return adjErr("bom.json isn't valid JSON.");fn(b);putJ("bom",b);renderAdj();renderArgs();autoRun()}
+document.querySelectorAll("[data-s]").forEach(el=>el.addEventListener("change",()=>editState(s=>{s.settings=s.settings||{};s.settings[el.dataset.s]=+el.value})));
+$("q-shared").addEventListener("change",e=>editState(s=>{s.settings=s.settings||{};s.settings.shared_line=e.target.checked}));
+$("minBody").addEventListener("change",e=>{const t=e.target;if(!t.dataset.m)return;editState(s=>{s.production_minutes=s.production_minutes||{};(s.production_minutes[t.dataset.k]=s.production_minutes[t.dataset.k]||{})[t.dataset.m]=+t.value})});
+$("b-drone").addEventListener("change",renderAdj);$("k-part").addEventListener("change",renderAdj);
+$("bomBody").addEventListener("change",e=>{const p=e.target.dataset.bp;if(!p)return;editBom(b=>{b.drones[$("b-drone").value].bom[p]=Math.max(1,Math.round(+e.target.value||1))})});
+$("bomBody").addEventListener("click",e=>{const p=e.target.closest("[data-rm]")?.dataset.rm;if(!p)return;editBom(b=>{delete b.drones[$("b-drone").value].bom[p]})});
+$("b-addgo").addEventListener("click",()=>{const p=$("b-add").value;if(!p)return;editBom(b=>{b.drones[$("b-drone").value].bom[p]=Math.max(1,+$("b-addq").value||1)})});
+$("n-go").addEventListener("click",()=>{const id=$("n-id").value.trim().toUpperCase().replace(/[^A-Z0-9_]/g,"_"),nm=$("n-name").value.trim()||id;
+  if(!id){$("n-msg").textContent="Enter a part_id.";return}const b=J("bom");if(b&&b.parts[id]){$("n-msg").textContent="That part_id exists; use Add existing part.";return}
+  editState(s=>{s.inventory=s.inventory||{};s.inventory[id]={on_hand:0,defective:0,order_multiple:1}});
+  editBom(b=>{b.parts[id]=nm;b.prices=b.prices||{};b.prices[id]=+$("n-price").value||0;b.drones[$("b-drone").value].bom[id]=Math.max(1,+$("n-q").value||1)});$("n-msg").textContent=`Added ${id} with 0 on hand.`});
+$("k-uc").addEventListener("change",e=>editBom(b=>{b.prices=b.prices||{};b.prices[$("k-part").value]=Math.max(0,+e.target.value||0)}));
+document.querySelectorAll("[data-k]").forEach(el=>el.addEventListener("change",()=>editState(s=>{const p=$("k-part").value;s.inventory=s.inventory||{};s.inventory[p]=s.inventory[p]||{};s.inventory[p][el.dataset.k]=+el.value||0})));
+
+// ---------- file editor ----------
+function markTabs(){document.querySelectorAll("#ftabs [data-f]").forEach(b=>{const k=b.dataset.f;b.innerHTML=esc(NAMES[k])+(F[k]!==ORIG[k]?'<span class="dot" title="Edited"></span>':"")})}
+document.querySelectorAll("#ftabs [data-f]").forEach(b=>b.addEventListener("click",()=>{commitEd(false);cur=b.dataset.f;document.querySelectorAll("#ftabs [data-f]").forEach(x=>x.setAttribute("aria-selected",x===b));$("ed").value=F[cur];$("fMsg").textContent=""}));
+function commitEd(andRun){const v=$("ed").value;if(v===F[cur]){if(andRun){$("fMsg").textContent="";runIfRead($("fMsg"))}return}
+  if(cur!=="py"){try{JSON.parse(v)}catch(e){$("fMsg").textContent=`${NAMES[cur]}: ${e.message}`;$("fMsg").className="msg err";return}}
+  F[cur]=v;save();markTabs();renderAdj();renderArgs();$("fMsg").className="msg";$("fMsg").textContent=`${NAMES[cur]} applied.`;if(andRun)runIfRead($("fMsg"))}
+$("apply").addEventListener("click",()=>commitEd(true));
+$("ed").addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"){e.preventDefault();commitEd(true)}
+  if(e.key==="Tab"&&!e.shiftKey&&cur==="py"){e.preventDefault();const t=e.target,s=t.selectionStart;t.setRangeText("    ",s,t.selectionEnd,"end")}});
+async function copy(text,msgEl){try{await navigator.clipboard.writeText(text);msgEl.className="msg";msgEl.textContent="Copied."}catch(e){msgEl.textContent="Copy was blocked; select the text and copy it manually."}}
+$("copyF").addEventListener("click",()=>copy($("ed").value,$("fMsg")));
+$("copyOut").addEventListener("click",()=>copy($("out").textContent,$("fMsg")));
+$("resetF").addEventListener("click",()=>{F[cur]=ORIG[cur];$("ed").value=F[cur];save();markTabs();renderAdj();renderArgs();$("fMsg").textContent=`${NAMES[cur]} reset to original.`;runIfRead($("fMsg"))});
+$("resetAll").addEventListener("click",()=>{F={...ORIG};$("ed").value=F[cur];save();markTabs();renderAdj();renderArgs();$("fMsg").textContent="All files reset.";runIfRead($("fMsg"))});
+
+$("ed").value=F[cur];markTabs();renderAdj();renderArgs();boot();
+}
+</script></body></html>

@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis Production To-Do</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Spectral:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a shift lead's clipboard: today first, plain verbs, numbers you can act on.
+   IDEA: the job sheet pinned by the line: one card per day, a checkbox per batch, re-planned when you tick.
+   PICTURE: today's card, big, with each task on a time rail; following days stacked under it.
+   COLOUR and TYPE: white, ink, ultramarine accent, drone colours as small keys, red only for late or below threshold; Spectral titles, Inter body.
+   LAYOUT: header + KPIs; day cards left, order tally and threshold summary right; orders and production inputs below. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#5d6170,#9da1b4);--line:light-dark(#e3e5ec,#262838);--panel:light-dark(#f5f6fa,#151726);--acc:light-dark(#1d2bd8,#7f8cff);--red:light-dark(#c62828,#ff6b6b);--amb:light-dark(#a15c00,#f0b04a);--ok:light-dark(#1a7f4e,#5fd19a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(18px,3vw,36px) max(4vw,16px)}.wrap{max-width:1280px;margin:0 auto}
+h1,h2,h3{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}h1{font-size:clamp(30px,4vw,44px)}h2{font-size:24px;margin-bottom:10px}h3{font-size:20px}
+.note{font-size:13px;color:var(--mut)}.sub{color:var(--mut);margin:8px 0 0}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;white-space:nowrap}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.sm{min-height:34px;padding:0 10px;font-size:14px}button.warn{border-color:var(--red);color:var(--red)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+label{font-size:13px;color:var(--mut);display:block}
+a{color:var(--acc)}
+.kpis{display:flex;flex-wrap:wrap;gap:28px;margin-top:18px}.kpis div{font-size:13px;color:var(--mut)}.kpis b{display:block;font-family:Spectral,serif;font-size:28px;color:var(--ink);line-height:1.1;white-space:nowrap}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,400px);gap:24px;align-items:start}
+.day{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:14px}
+.day.today{border-color:var(--acc);border-width:2px;padding:18px}
+.dh{display:flex;flex-wrap:wrap;gap:10px;justify-content:space-between;align-items:center}
+.dh .hrs{display:flex;gap:6px;align-items:center;font-size:14px;color:var(--mut)}.dh .hrs input{width:84px;min-height:38px;text-align:right}
+.load{height:8px;background:var(--panel);border-radius:4px;overflow:hidden;display:flex;margin:10px 0 4px}.load i{display:block;height:100%}
+.task{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line)}
+.task input[type=checkbox]{width:22px;height:22px;min-height:22px;accent-color:var(--acc);margin:0}
+.task .t{font-weight:500}.task .m{font-size:13px;color:var(--mut)}
+.task .q{display:flex;align-items:center;gap:6px;font-size:13px;color:var(--mut)}.task .q input{width:72px;min-height:36px;text-align:right}
+.task.done .t{text-decoration:line-through;color:var(--mut)}
+.key{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:0}
+.op{display:inline-block;font-size:11px;font-weight:600;padding:1px 7px;border-radius:99px;margin-right:6px;background:var(--panel);color:var(--mut);vertical-align:1px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.p-red{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}.p-amb{background:color-mix(in srgb,var(--amb) 15%,transparent);color:var(--amb)}.p-ok{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}.p-acc{background:color-mix(in srgb,var(--acc) 13%,transparent);color:var(--acc)}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px;margin-bottom:16px}
+.ord{padding:10px 0;border-top:1px solid var(--line)}.ord:first-of-type{border-top:0}
+.ord .row{display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.prog{height:6px;background:var(--panel);border-radius:3px;overflow:hidden;margin:6px 0 4px}.prog i{display:block;height:100%;background:var(--acc)}
+.mini{width:100%;border-collapse:collapse;font-size:13px}.mini td,.mini th{padding:5px 4px;border-bottom:1px solid var(--line);text-align:left}.mini th{color:var(--mut);font-weight:600}.mini .r{text-align:right;font-variant-numeric:tabular-nums}
+.thb{position:relative;height:6px;background:var(--panel);border-radius:3px;width:90px;display:inline-block;vertical-align:middle}.thb i{position:absolute;inset:0 auto 0 0;border-radius:3px}.thb b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.f3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:end}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;min-height:44px}.chk input{width:20px;min-height:20px}
+table.ed{width:100%;border-collapse:collapse;font-size:14px}table.ed td,table.ed th{padding:6px;border-bottom:1px solid var(--line);text-align:left}table.ed th{font-size:13px;color:var(--mut)}table.ed input,table.ed select{min-height:38px}
+.scroll{overflow-x:auto}
+textarea{width:100%;min-height:120px;font:13px/1.4 ui-monospace,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+details summary{cursor:pointer;min-height:32px}
+.later .task{grid-template-columns:28px minmax(0,1fr) auto}
+@media(max-width:980px){.grid{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.f3{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.task{grid-template-columns:28px minmax(0,1fr)}.task .q{grid-column:2}}
+@media(prefers-reduced-motion:no-preference){.task{transition:background .3s}.task.flash{background:color-mix(in srgb,var(--acc) 10%,transparent)}}
+</style></head><body>
+<header class="band" style="padding-bottom:0"><div class="wrap top">
+  <div><h1 id="hl">Production to-do</h1><p class="sub" id="sl"></p></div>
+  <div class="top" style="gap:10px"><div style="width:180px"><label for="asof">Plan from</label><input id="asof" type="date"></div><button id="undo">Undo</button><button id="reset" class="warn">Reset sample</button></div>
+</div>
+<div class="wrap"><div class="kpis" id="kpis"></div></div></header>
+
+<section class="band"><div class="wrap grid">
+  <div id="days"></div>
+  <aside>
+    <div class="card"><h2>Orders</h2><div id="tally"></div></div>
+    <div class="card"><h2>Inventory threshold</h2><div id="thr"></div></div>
+  </aside>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Open orders</h2>
+  <div class="scroll"><table class="ed"><thead><tr><th>Drone</th><th>Qty</th><th>Ship by</th><th>Done (built / flashed / tested)</th><th></th></tr></thead><tbody id="oed"></tbody></table></div>
+  <div class="f3" style="margin-top:10px;max-width:760px">
+    <div><label for="no-d">Drone</label><select id="no-d"></select></div><div><label for="no-q">Qty</label><input id="no-q" type="number" min="1" value="25"></div><div><label for="no-due">Ship by</label><input id="no-due" type="date"></div>
+  </div>
+  <div style="margin-top:10px"><button class="pri" id="no-add">Add order</button></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Production inputs</h2>
+  <div class="scroll"><table class="ed" style="max-width:760px"><thead><tr><th>Drone</th><th>Build (min per drone)</th></tr></thead><tbody id="bed"></tbody></table></div>
+  <div class="f3" style="margin-top:12px">
+    <div><label for="i-flash">Flashing (min per batch)</label><input id="i-flash" data-i="flash" type="number" min="0" step="1"></div>
+    <div><label for="i-test">Flight testing (min per batch)</label><input id="i-test" data-i="test" type="number" min="0" step="1"></div>
+    <div><label for="i-batch">Batch size (drones)</label><input id="i-batch" data-i="batch" type="number" min="1" step="1"></div>
+    <div><label for="i-hrs">Normal work day (hours)</label><input id="i-hrs" data-i="hours" type="number" min="0" max="24" step="0.5"></div>
+    <div><label for="i-start">Shift starts (hour, 0–23)</label><input id="i-start" data-i="start" type="number" min="0" max="23"></div>
+    <div><label for="i-thr">Inventory threshold (units)</label><input id="i-thr" data-i="thr" type="number" min="0"></div>
+    <div><label for="i-lead">Supplier lead time, all parts (days)</label><input id="i-lead" data-i="lead" type="number" min="0"></div>
+    <div><label for="i-mode">Batch flow</label><select id="i-mode" data-i="mode"><option value="batch">Finish batch by batch (build 25, flash, test, repeat)</option><option value="build">Build first, then flash and test</option></select></div>
+    <div><label class="chk"><input type="checkbox" id="i-pro"> Pro-rate partial batches (a batch of 10 takes 10/25 of the time)</label></div>
+  </div>
+  <p class="note">Work days are Monday to Friday; change any single day's hours on its card for overtime, a short day or a weekend shift. Ticking a task records the work as done on the "Plan from" day and re-plans everything after it.</p>
+  <details style="margin-top:12px"><summary>Load from the control room (paste "Export to Jarvis" JSON)</summary>
+    <p class="note">Takes stock counts, PO shipments, orders (needed-by becomes ship-by), build minutes, the reorder point and the supplier lead time. Flashing and flight-test times stay as set here.</p>
+    <textarea id="imp"></textarea><div style="margin-top:8px"><button class="pri" id="imp-go">Load</button> <span class="note" id="imp-msg"></span></div>
+  </details>
+  <p class="note" style="margin-top:14px">Sample inventory and 3 hypothetical orders: 5 Marauder 10", 20 Marauder 7", 30 UI T100. <a href="#control-room" data-go="control-room">Open the control room</a></p>
+</div></section>
+
+<script>
+{
+// Shared data for the Jarvis web pages: part names, drone BOMs, sample stock, lead time and price list.
+// Keep PRICES and LEAD_DAYS_DEFAULT in step with engine/bom.json.
+const PARTS={FC_LUCID_H7:"Lucid H7 FC",RX_CRSF_NANO:"Triumph Crossfire Nano RX",VTX_UNIFY_PRO32_DP:"Unify Pro32 DP (Triumph/TBS)",CAM_VANGUARD:"Triumph Vanguard FPV Camera",ANT_TRUERC_58_SMA:"True RC 5.8 SMA Antenna",ESC_LUCID_4IN1_8S_60A:"Triumph Lucid 4in1 8S 60A ESC",MOTOR_3115_900KV:"Brother Hobby 3115-900KV Motor",JST_SM3_MALE:"M - JST SM 3 Pin",M10_FRAME_HALF:"10\" Frame Half",PROP_1050_3_L:"1050-3 Prop L",PROP_1050_3_R:"1050-3 Prop R",STRAP_350MM:"350 MM Battery Strap",M7_ARM:"7\" Arm",M7_ARM_SUPPORT:"7\" Arm Support",M7_BOTTOM_PLATE:"7\" Bottom Plate",M7_CAM_MOUNT:"7\" Camera Mount",M7_TOP_PLATE:"7\" Top Plate",MOTOR_2807_1300KV:"Brother Hobby 2807-1300KV Motor",PROP_HURRICANE_7050_3:"Hurricane 7050-3 2L2R Prop Set",STRAP_300MM:"300MM Battery Strap",GPS_BE252I:"Beitian BE-252I GPS",STRAP_UI_20X300:"UI 20x300 Strap",T100_ARM:"T100 Arm",T100_ARM_GUARD:"T100 Arm Guard",T100_BATTERY_PAD:"T100 Battery Pad",T100_FRONT_MID_PLATE:"T100 Front Mid Plate",PROP_GEMFAN_1050CL_PAIR:"Gemfan 1050CL Pair",T100_REAR_MID_PLATE:"T100 Rear Mid Plate",T100_TOP_PLATE:"T100 Top Plate",XT60EW_M_SMT:"XT60EW-M Surface Mount",T100_REAR_ANT_HOLDER:"T100 Rear Antenna Holder",RX_SUPERD_24_ELRS:"SuperD 2.4 ELRS",ANT_24GHZ:"2.4 GHz Antenna",ANT_UI_58:"UI 5.8 GHz Antenna",ESAD_SPEAKER_SPRING:"2 Way Spring Speaker",ESAD_MOSFET_DRIVER:"Adafruit MOSFET Driver",ESAD_FEATHER_NRF52840:"Feather NRF52840 Sense",JST_PH3_PLUG_CABLE:"JST PH 3-Pin Plug-Plug Cable",LIGHT_PIPE_6_4MM:"Light Pipe PNL MNT 6.4MM Long",LIION_37V_100MAH:"Lith-Ion 3.7V 100mAh",SWITCH_SPDT_5A:"Switch Snap Action SPDT 5A 125V",JST_SM3_FEMALE:"F - JST SM 3 Pin"};
+const DRONES={
+ MARAUDER_10:{name:"Marauder 10\"",br:10,tr:15,c:"#1d2bd8",bom:{M10_FRAME_HALF:2,PROP_1050_3_L:2,PROP_1050_3_R:2,MOTOR_3115_900KV:4,FC_LUCID_H7:1,RX_CRSF_NANO:1,ESC_LUCID_4IN1_8S_60A:1,VTX_UNIFY_PRO32_DP:1,CAM_VANGUARD:1,ANT_TRUERC_58_SMA:1,STRAP_350MM:2,JST_SM3_MALE:1}},
+ MARAUDER_7:{name:"Marauder 7\"",br:12,tr:15,c:"#0f8b8d",bom:{FC_LUCID_H7:1,RX_CRSF_NANO:1,VTX_UNIFY_PRO32_DP:1,CAM_VANGUARD:1,ANT_TRUERC_58_SMA:1,M7_ARM:4,M7_ARM_SUPPORT:2,M7_BOTTOM_PLATE:1,M7_CAM_MOUNT:2,M7_TOP_PLATE:1,MOTOR_2807_1300KV:2,PROP_HURRICANE_7050_3:1,STRAP_300MM:1,JST_SM3_MALE:1,ESC_LUCID_4IN1_8S_60A:1}},
+ UI_T100:{name:"UI T100",br:8,tr:12,c:"#b26a00",bom:{GPS_BE252I:1,MOTOR_3115_900KV:4,STRAP_UI_20X300:1,T100_ARM:4,T100_ARM_GUARD:4,T100_BATTERY_PAD:1,T100_FRONT_MID_PLATE:1,PROP_GEMFAN_1050CL_PAIR:2,T100_REAR_MID_PLATE:1,T100_TOP_PLATE:1,XT60EW_M_SMT:1,T100_REAR_ANT_HOLDER:1,RX_SUPERD_24_ELRS:1,ANT_24GHZ:1,ANT_UI_58:1,VTX_UNIFY_PRO32_DP:1}},
+ UI_ESAD:{name:"UI ESAD",br:20,tr:40,c:"#7a7f8e",bom:{ESAD_SPEAKER_SPRING:1,ESAD_MOSFET_DRIVER:1,ESAD_FEATHER_NRF52840:1,JST_PH3_PLUG_CABLE:1,LIGHT_PIPE_6_4MM:1,LIION_37V_100MAH:1,SWITCH_SPDT_5A:1,JST_SM3_FEMALE:1}}};
+const SAMPLE=[["FC_LUCID_H7",190,0,28,55,50],["RX_CRSF_NANO",300,0,28,25,1],["VTX_UNIFY_PRO32_DP",510,2,28,40,1],["CAM_VANGUARD",190,2,28,35,1],["ANT_TRUERC_58_SMA",260,0,28,4,1],["ESC_LUCID_4IN1_8S_60A",120,1,28,75,50],["MOTOR_3115_900KV",480,0,28,32,1],["JST_SM3_MALE",260,1,28,4,1],["M10_FRAME_HALF",340,2,28,4,1],["PROP_1050_3_L",160,3,28,4,1],["PROP_1050_3_R",260,2,28,4,50],["STRAP_350MM",120,0,28,4,1],["M7_ARM",520,5,28,4,10],["M7_ARM_SUPPORT",190,1,28,4,10],["M7_BOTTOM_PLATE",130,0,28,4,25],["M7_CAM_MOUNT",260,5,28,4,10],["M7_TOP_PLATE",60,2,28,4,10],["MOTOR_2807_1300KV",190,0,28,24,1],["PROP_HURRICANE_7050_3",130,0,28,4,10],["STRAP_300MM",110,3,28,4,50],["GPS_BE252I",170,0,28,18,50],["STRAP_UI_20X300",130,1,28,4,25],["T100_ARM",380,0,28,4,10],["T100_ARM_GUARD",600,5,28,4,10],["T100_BATTERY_PAD",60,2,28,4,25],["T100_FRONT_MID_PLATE",130,1,28,4,25],["PROP_GEMFAN_1050CL_PAIR",300,1,28,4,25],["T100_REAR_MID_PLATE",130,0,28,4,1],["T100_TOP_PLATE",130,1,28,4,10],["XT60EW_M_SMT",170,0,28,4,10],["T100_REAR_ANT_HOLDER",110,1,28,4,1],["RX_SUPERD_24_ELRS",150,0,28,4,25],["ANT_24GHZ",95,3,28,4,25],["ANT_UI_58",130,1,28,4,50],["ESAD_SPEAKER_SPRING",60,5,28,4,1],["ESAD_MOSFET_DRIVER",95,1,28,4,1],["ESAD_FEATHER_NRF52840",60,3,28,30,25],["JST_PH3_PLUG_CABLE",150,2,28,4,50],["LIGHT_PIPE_6_4MM",95,3,28,4,50],["LIION_37V_100MAH",150,0,28,4,1],["SWITCH_SPDT_5A",110,0,28,4,10],["JST_SM3_FEMALE",130,0,28,4,50]];
+// Supplier lead time: every part, any order quantity, arrives this many days after the PO is placed.
+const LEAD_DAYS_DEFAULT=28;
+// Hard-coded unit prices (USD) for new inventory. Replace these placeholder values with your real prices.
+const PRICES={"FC_LUCID_H7":55,"RX_CRSF_NANO":25,"VTX_UNIFY_PRO32_DP":40,"CAM_VANGUARD":35,"ANT_TRUERC_58_SMA":4,"ESC_LUCID_4IN1_8S_60A":75,"MOTOR_3115_900KV":32,"JST_SM3_MALE":4,"M10_FRAME_HALF":4,"PROP_1050_3_L":4,"PROP_1050_3_R":4,"STRAP_350MM":4,"M7_ARM":4,"M7_ARM_SUPPORT":4,"M7_BOTTOM_PLATE":4,"M7_CAM_MOUNT":4,"M7_TOP_PLATE":4,"MOTOR_2807_1300KV":24,"PROP_HURRICANE_7050_3":4,"STRAP_300MM":4,"GPS_BE252I":18,"STRAP_UI_20X300":4,"T100_ARM":4,"T100_ARM_GUARD":4,"T100_BATTERY_PAD":4,"T100_FRONT_MID_PLATE":4,"PROP_GEMFAN_1050CL_PAIR":4,"T100_REAR_MID_PLATE":4,"T100_TOP_PLATE":4,"XT60EW_M_SMT":4,"T100_REAR_ANT_HOLDER":4,"RX_SUPERD_24_ELRS":4,"ANT_24GHZ":4,"ANT_UI_58":4,"ESAD_SPEAKER_SPRING":4,"ESAD_MOSFET_DRIVER":4,"ESAD_FEATHER_NRF52840":30,"JST_PH3_PLUG_CABLE":4,"LIGHT_PIPE_6_4MM":4,"LIION_37V_100MAH":4,"SWITCH_SPDT_5A":4,"JST_SM3_FEMALE":4};
+
+const DK=Object.keys(DRONES),$=id=>document.getElementById(id),DAY=864e5;
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const USE={};for(const[d,v]of Object.entries(DRONES))for(const[p,q]of Object.entries(v.bom))(USE[p]=USE[p]||{})[d]=q;
+const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const pd=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12).getTime()};
+const fD=t=>new Date(t).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+const hm=m=>m<60?`${Math.round(m)} min`:`${Math.floor(m/60)} h ${String(Math.round(m%60)).padStart(2,"0")}`;
+const H=m=>`${(m/60).toFixed(m<600?1:0)} h`;
+const clock=(startH,min)=>{const t=new Date(2000,0,1,startH,0);t.setMinutes(t.getMinutes()+Math.round(min));return t.toLocaleTimeString(undefined,{hour:"numeric",minute:"2-digit"})};
+const isWork=t=>new Date(t).getDay()%6!==0;
+const addWorkDays=(t,n)=>{let d=t,c=0;while(c<n){d+=DAY;if(isWork(d))c++}return d};
+
+const TODAY=ymd(Date.now());
+function fresh(){const inv={};for(const[p,oh,df,lt,uc,om]of SAMPLE)inv[p]={on_hand:oh,defective:df,mult:om};
+  const now=Date.now(),start=isWork(now)?now:addWorkDays(now,1);
+  return{inv,lots:[{id:1,p:"MOTOR_3115_900KV",q:100,t:now-10*DAY,car:"UPS",trk:"1Z84A9E70312345678",eta:ymd(now+3*DAY)},{id:2,p:"MOTOR_3115_900KV",q:100,t:now-10*DAY,car:"",trk:"",eta:""},{id:3,p:"T100_BATTERY_PAD",q:100,t:now-5*DAY,car:"USPS",trk:"9400111202555842761",eta:ymd(now+2*DAY)},{id:4,p:"STRAP_350MM",q:100,t:now-3*DAY,car:"",trk:"",eta:""},{id:5,p:"ESAD_SPEAKER_SPRING",q:50,t:now-12*DAY,car:"FedEx",trk:"772233445566",eta:ymd(now+6*DAY)}],
+    orders:[{id:1,d:"MARAUDER_10",q:5,due:ymd(start)},{id:2,d:"MARAUDER_7",q:20,due:ymd(addWorkDays(start,1))},{id:3,d:"UI_T100",q:30,due:ymd(addWorkDays(start,1))}],nextId:4,
+    build:{MARAUDER_10:12,MARAUDER_7:10,UI_T100:14,UI_ESAD:6},flash:15,test:60,batch:25,pro:false,mode:"batch",hours:8,start:8,thr:75,lead:LEAD_DAYS_DEFAULT,over:{},done:[],nextDone:1}}
+let S,U=[];try{S=JSON.parse(localStorage.getItem("jarvis-todo1"))}catch(e){}if(!S||!S.orders)S=fresh();if(S.lead==null)S.lead=LEAD_DAYS_DEFAULT;
+const save=()=>{try{localStorage.setItem("jarvis-todo1",JSON.stringify(S))}catch(e){}};
+const act=fn=>{U.push(JSON.stringify(S));if(U.length>40)U.shift();fn();save();render()};
+let ASOF=TODAY;
+
+// ---------- parts readiness (inventory only) ----------
+const tracked=l=>!!(l.trk&&l.eta),arrOf=l=>tracked(l)?pd(l.eta):l.t+S.lead*DAY;
+const prio=()=>S.orders.slice().sort((a,b)=>(a.due||"9999").localeCompare(b.due||"9999")||a.id-b.id);
+function partsInfo(){const pool={};for(const[p,x]of Object.entries(S.inv))pool[p]=Math.max(0,x.on_hand-x.defective);
+  const lots={};for(const l of S.lots)(lots[l.p]=lots[l.p]||[]).push({a:arrOf(l),q:l.q});for(const k in lots)lots[k].sort((a,b)=>a.a-b.a);
+  const info={};for(const o of prio()){let units=o.q,ready=0,why="";
+    for(const[p,per]of Object.entries(DRONES[o.d].bom)){const need=per*o.q,take=Math.min(need,pool[p]);pool[p]-=take;units=Math.min(units,Math.floor(take/per));
+      let rem=need-take;if(rem>0){for(const l of(lots[p]||[])){if(!rem)break;const u=Math.min(rem,l.q);l.q-=u;rem-=u;if(l.a>ready){ready=l.a;why=PARTS[p]}}
+        if(rem>0){const a=Date.now()+S.lead*DAY;if(a>ready){ready=a;why=PARTS[p]+" (not ordered)"}}}}
+    info[o.id]={stock:units,ready,why}}
+  const after={};for(const p in pool)after[p]=pool[p]+(lots[p]||[]).reduce((a,l)=>a+l.q,0);
+  return{info,pool,after}}
+
+// ---------- scheduler ----------
+const bt=(n,T)=>S.pro?T*n/S.batch:T;
+function progress(o){const s={built:0,flashed:0,tested:0};for(const d of S.done)if(d.o===o.id)s[d.op==="build"?"built":d.op==="flash"?"flashed":"tested"]+=d.n;
+  s.built=Math.min(o.q,s.built);s.flashed=Math.min(s.built,s.flashed);s.tested=Math.min(s.flashed,s.tested);return s}
+function remainMin(o,s){const B=S.batch,bf=n=>n<=0?0:S.pro?S.flash*n/B:Math.ceil(n/B)*S.flash,bT=n=>n<=0?0:S.pro?S.test*n/B:Math.ceil(n/B)*S.test;
+  return(o.q-s.built)*S.build[o.d]+bf(o.q-s.flashed)+bT(o.q-s.tested)}
+function totalMin(o){return remainMin(o,{built:0,flashed:0,tested:0})}
+const capOf=key=>S.over[key]!=null?S.over[key]:(isWork(pd(key))?S.hours:0);
+const doneMinOn=key=>S.done.filter(d=>d.day===key).reduce((a,d)=>a+d.min,0);
+function plan(){const PI=partsInfo(),ords=prio(),st={},fin={},B=S.batch,days=[];
+  for(const o of ords)st[o.id]=progress(o);
+  const left=()=>ords.some(o=>st[o.id].tested<o.q);
+  let t=pd(ASOF);
+  for(let i=0;i<120&&left();i++,t+=DAY){const key=ymd(t),hrs=capOf(key),pre=i===0?doneMinOn(key):0,cap=Math.max(0,hrs*60-pre),tasks=[];let used=0;const endOfDay=t+12*3600e3;
+    for(let g=0;g<500;g++){let A=null;
+      for(const o of ords){const s=st[o.id],bm=S.build[o.d];if(s.tested>=o.q)continue;
+        const ft=s.flashed-s.tested,fl=s.built-s.flashed,maxB=(endOfDay>=PI.info[o.id].ready?o.q:Math.min(o.q,PI.info[o.id].stock))-s.built;
+        const tryTest=()=>{if(ft>=B||(s.flashed===o.q&&ft>0)){const n=Math.min(B,ft),m=bt(n,S.test);if(m<=cap-used)return{o,op:"test",n,m}}};
+        const tryFlash=()=>{if(fl>=B||(s.built===o.q&&fl>0)){const n=Math.min(B,fl),m=bt(n,S.flash);if(m<=cap-used)return{o,op:"flash",n,m}}};
+        const tryBuild=()=>{if(maxB>0&&bm>0){const fit=Math.floor((cap-used)/bm);const chunk=S.mode==="batch"?B-(fl%B):maxB;const n=Math.min(maxB,fit,chunk||B);if(n>0)return{o,op:"build",n,m:n*bm}}else if(maxB>0&&bm===0)return{o,op:"build",n:maxB,m:0}};
+        A=S.mode==="batch"?(tryTest()||tryFlash()||tryBuild()):(tryBuild()||tryTest()||tryFlash());if(A)break}
+      if(!A)break;const s=st[A.o.id];
+      const lt=tasks.at(-1);if(lt&&lt.op===A.op&&lt.o===A.o&&A.op==="build"){lt.n+=A.n;lt.m+=A.m;lt.end+=A.m}else tasks.push({o:A.o,op:A.op,n:A.n,m:A.m,start:pre+used,end:pre+used+A.m,from:A.op==="build"?s.built:A.op==="flash"?s.flashed:s.tested});
+      used+=A.m;if(A.op==="build")s.built+=A.n;else if(A.op==="flash")s.flashed+=A.n;else s.tested+=A.n;
+      if(s.tested>=A.o.q&&!fin[A.o.id])fin[A.o.id]={key,t,min:pre+used}}
+    days.push({key,t,hrs,pre,cap,used,tasks})}
+  // order status + overtime needed
+  const status={};let cum=0;
+  for(const o of ords){const s=progress(o),rem=remainMin(o,s);cum+=rem;const f=fin[o.id],due=o.due;
+    let late=false,need=0,partsLate=false;
+    if(due&&rem>0){late=!f||f.key>due;if(late){let avail=0;for(let t2=pd(ASOF);ymd(t2)<=due;t2+=DAY){const k=ymd(t2);avail+=Math.max(0,capOf(k)*60-(k===ASOF?doneMinOn(k):0))}need=Math.max(0,cum-avail);partsLate=PI.info[o.id].ready>pd(due)+12*3600e3}}
+    status[o.id]={s,rem,total:totalMin(o),fin:f,late,need,partsLate,ready:PI.info[o.id].ready,why:PI.info[o.id].why,stock:PI.info[o.id].stock}}
+  return{days,status,PI}}
+
+// ---------- render ----------
+let P;
+function opLabel(op){return op==="build"?"Build":op==="flash"?"Flash":"Flight test"}
+function taskHTML(tk,di,ti,day){const D=DRONES[tk.o.d],id=`${di}-${ti}`,bat=tk.op==="build"?"":` · batch ${Math.floor(tk.from/S.batch)+1}`;
+  return`<div class="task" id="tk-${id}"><input type="checkbox" data-tk="${id}" aria-label="Mark done"><div><div class="t"><span class="op">${opLabel(tk.op)}</span>${tk.n} × <span class="key" style="background:${D.c}"></span>${esc(D.name)}</div>
+  <div class="m">${clock(S.start,tk.start)}–${clock(S.start,tk.end)} · ${hm(tk.m)}${bat} · order ship-by ${tk.o.due?fD(pd(tk.o.due)):"—"}</div></div>
+  <div class="q"><label for="tq-${id}" style="display:inline">done</label><input id="tq-${id}" type="number" min="1" value="${tk.n}" data-tq="${id}" aria-label="Quantity done"></div></div>`}
+function render(){P=plan();const today=P.days[0];
+  $("asof").value=ASOF;
+  // KPIs + headline
+  const ords=prio(),rem=ords.reduce((a,o)=>a+P.status[o.id].rem,0),late=ords.filter(o=>P.status[o.id].late),lastDay=P.days.filter(d=>d.tasks.length).at(-1);
+  $("hl").textContent=late.length?`${late.length} order${late.length>1?"s":""} at risk · ${H(rem)} of work left`:`All orders on time · ${H(rem)} of work left`;
+  $("sl").textContent=`Plan from ${fD(pd(ASOF))}. Build time per drone; flashing and flight testing per batch of ${S.batch}. Tick tasks as you finish them and the rest re-plans.`;
+  $("kpis").innerHTML=`<div><b>${ords.length}</b>open orders</div><div><b>${ords.reduce((a,o)=>a+o.q-P.status[o.id].s.tested,0)}</b>drones still to finish</div><div><b>${H(today?today.used:0)}</b>planned ${ASOF===TODAY?"today":"this day"}</div><div><b>${lastDay?fD(lastDay.t):"—"}</b>all orders done</div><div><b style="color:${late.length?"var(--red)":"inherit"}">${late.length}</b>at risk</div>`;
+  // days
+  let html="";P.days.forEach((d,di)=>{const first=di===0,load=d.cap>0?d.used/Math.max(1,d.cap):0,free=Math.max(0,d.cap-d.used);
+    if(!first&&!d.tasks.length&&d.hrs===0&&!(S.over[d.key]!=null))return; // skip plain weekends with nothing
+    const doneToday=first?S.done.filter(x=>x.day===d.key):[];
+    html+=`<div class="day ${first?"today":"later"}"><div class="dh"><h3>${first?(ASOF===TODAY?"Today":"Plan day")+" · ":""}${fD(d.t)}</h3>
+      <div class="hrs"><label for="dh-${d.key}" style="display:inline">Hours</label><input id="dh-${d.key}" type="number" min="0" max="24" step="0.5" data-day="${d.key}" value="${d.hrs}">${S.over[d.key]!=null?`<button class="sm" data-clr="${d.key}" title="Back to normal day">Normal</button>`:""}</div></div>
+      <div class="load">${d.pre?`<i style="width:${Math.min(100,d.pre/(d.hrs*60||1)*100)}%;background:var(--ok)"></i>`:""}<i style="width:${Math.min(100,d.used/(d.hrs*60||1)*100)}%;background:var(--acc)"></i></div>
+      <div class="note">${d.hrs?`${hm(d.hrs*60)} on the line${d.pre?` · ${hm(d.pre)} done`:""} · ${hm(d.used)} planned · ${hm(free)} free`:"No work scheduled (day off). Add hours to use it."}${S.over[d.key]!=null?` · <span class="pill p-amb">${d.hrs>S.hours?"Overtime":d.hrs<S.hours?"Short day":"Adjusted"}</span>`:""}</div>
+      ${d.tasks.map((tk,ti)=>taskHTML(tk,di,ti,d)).join("")||(d.hrs&&first?`<p class="note">Nothing left that can run this day${Object.values(P.status).some(s=>s.rem>0)?" (waiting on parts)":""}.</p>`:"")}
+      ${first&&d.tasks.length?`<div style="margin-top:10px"><button class="sm" id="allDone">Mark all ${d.tasks.length} done</button></div>`:""}
+      ${doneToday.length?`<details open style="margin-top:12px"><summary class="note">Done ${ASOF===TODAY?"today":"this day"} (${doneToday.length}) · untick to undo, edit the count if you did more or less</summary>${doneToday.map(x=>{const o=S.orders.find(o=>o.id===x.o);return`<div class="task done"><input type="checkbox" checked data-undo="${x.id}" aria-label="Undo"><div><div class="t"><span class="op">${opLabel(x.op)}</span>${x.n} × ${o?esc(DRONES[o.d].name):"(removed order)"}</div><div class="m">${hm(x.min)}</div></div><div class="q"><label for="dq-${x.id}" style="display:inline">did</label><input id="dq-${x.id}" type="number" min="0" value="${x.n}" data-dq="${x.id}"></div></div>`}).join("")}</details>`:""}
+    </div>`});
+  $("days").innerHTML=html||`<p>Nothing to do.</p>`;
+  // tally
+  $("tally").innerHTML=ords.map(o=>{const st=P.status[o.id],D=DRONES[o.d],pct=st.total?(1-st.rem/st.total)*100:100,done=st.rem<=0;
+    const fin=st.fin?`${fD(st.fin.t)}, ${clock(S.start,st.fin.min)}`:done?"Done":"—";
+    let badge=done?`<span class="pill p-ok">Done</span>`:!o.due?`<span class="pill p-acc">No date</span>`:st.late?`<span class="pill p-red">Late</span>`:`<span class="pill p-ok">On time</span>`;
+    let fix="";if(st.late){if(st.partsLate)fix=`Parts land ${fD(st.ready)} (${esc(st.why)}), after ship-by. Expedite parts or move the date.`;
+      else if(st.need>0){const day=o.due<ASOF?ASOF:o.due;fix=`Needs ${H(st.need)} more line time by ${fD(pd(o.due))}. <button class="sm" data-ot="${o.id}" data-day="${day}" data-add="${Math.ceil(st.need/30)/2}">Add ${Math.ceil(st.need/30)/2} h on ${fD(pd(day))}</button>`}
+      else fix="Ship-by has passed; finish as soon as possible."}
+    return`<div class="ord"><div class="row"><strong><span class="key" style="background:${D.c}"></span>${o.q} × ${esc(D.name)}</strong>${badge}</div>
+      <div class="prog"><i style="width:${pct}%"></i></div>
+      <div class="note">Total ${H(st.total)} · left ${H(st.rem)} · built ${st.s.built}, flashed ${st.s.flashed}, tested ${st.s.tested} of ${o.q}</div>
+      <div class="note">Finishes ${fin}${o.due?` · ship by ${fD(pd(o.due))}`:""}${st.stock<o.q&&st.ready?` · ${st.stock} buildable now, rest after ${fD(st.ready)}`:""}</div>
+      ${fix?`<div class="note" style="color:var(--red);margin-top:4px">${fix}</div>`:""}</div>`}).join("")||`<p class="note">No open orders.</p>`;
+  // threshold summary
+  const after=P.PI.after,rows=Object.keys(USE).map(p=>{const ps=Object.values(USE[p]).reduce((a,b)=>a+b,0),cov=Math.floor(after[p]/ps);return{p,cov,below:cov<S.thr}}).sort((a,b)=>a.cov-b.cov);
+  const near=rows.slice(0,6),mx=Math.max(S.thr*1.6,...near.map(r=>r.cov));
+  const dr=DK.map(k=>{let n=1e9,ni=1e9;for(const[p,per]of Object.entries(DRONES[k].bom)){n=Math.min(n,Math.floor(P.PI.pool[p]/per));ni=Math.min(ni,Math.floor(after[p]/per))}return{k,n,ni}}).filter(r=>r.ni<S.thr);
+  $("thr").innerHTML=`<p class="note" style="margin-top:0">After open orders take their parts. Threshold: ${S.thr} units of each drone that uses the part.</p>
+    <table class="mini"><thead><tr><th>Closest parts</th><th class="r">Covers</th><th></th></tr></thead><tbody>${near.map(r=>`<tr><td>${esc(PARTS[r.p])}</td><td class="r" style="color:${r.below?"var(--red)":"inherit"}">${r.cov}</td><td><span class="thb"><i style="width:${Math.min(100,r.cov/mx*100)}%;background:${r.below?"var(--red)":"var(--acc)"}"></i><b style="left:${S.thr/mx*100}%"></b></span></td></tr>`).join("")}</tbody></table>
+    <p class="note" style="margin:6px 0 14px">${rows.filter(r=>r.below).length} of ${rows.length} parts are below the threshold.</p>
+    <strong style="font-size:14px">Drones below threshold</strong>${dr.length?`<table class="mini" style="margin-top:4px"><thead><tr><th>Drone</th><th class="r">On shelf</th><th class="r">+ incoming</th><th class="r">Gap</th></tr></thead><tbody>${dr.map(r=>`<tr><td><span class="key" style="background:${DRONES[r.k].c}"></span>${esc(DRONES[r.k].name)}</td><td class="r">${r.n}</td><td class="r">${r.ni}</td><td class="r" style="color:var(--red)">−${S.thr-r.ni}</td></tr>`).join("")}</tbody></table>`:`<p class="note">None: every drone can still build ${S.thr}+ after open orders.</p>`}`;
+  // editors
+  $("oed").innerHTML=S.orders.map(o=>{const s=progress(o);return`<tr><td><select data-oe="d" data-id="${o.id}" aria-label="Drone">${DK.map(k=>`<option value="${k}"${k===o.d?" selected":""}>${esc(DRONES[k].name)}</option>`).join("")}</select></td><td><input type="number" min="1" data-oe="q" data-id="${o.id}" value="${o.q}" style="width:90px" aria-label="Qty"></td><td><input type="date" data-oe="due" data-id="${o.id}" value="${o.due||""}" aria-label="Ship by"></td><td class="note">${s.built} / ${s.flashed} / ${s.tested}</td><td><button class="sm" data-odel="${o.id}">Remove</button></td></tr>`}).join("");
+  $("bed").innerHTML=DK.map(k=>`<tr><td><span class="key" style="background:${DRONES[k].c}"></span>${esc(DRONES[k].name)}</td><td><input type="number" min="0" step="0.5" data-bm="${k}" value="${S.build[k]}" style="width:110px" aria-label="Build minutes"></td></tr>`).join("");
+  for(const el of document.querySelectorAll("[data-i]"))if(document.activeElement!==el)el.value=S[el.dataset.i];$("i-pro").checked=!!S.pro;
+  $("undo").disabled=!U.length}
+
+// ---------- events ----------
+$("no-d").innerHTML=DK.map(k=>`<option value="${k}">${esc(DRONES[k].name)}</option>`).join("");
+$("days").addEventListener("change",e=>{const t=e.target;
+  if(t.dataset.tk){const[di,ti]=t.dataset.tk.split("-").map(Number),tk=P.days[di].tasks[ti],pr=progress(tk.o),
+      room=tk.op==="build"?tk.o.q-pr.built:tk.op==="flash"?pr.built-pr.flashed:pr.flashed-pr.tested,
+      n=Math.min(room,Math.max(1,Math.round(+$("tq-"+t.dataset.tk).value||tk.n)));
+    if(n<=0){t.checked=false;$("sl").textContent=`Nothing to ${opLabel(tk.op).toLowerCase()} yet for ${DRONES[tk.o.d].name}: do the step before it first.`;return}
+    act(()=>S.done.push({id:S.nextDone++,o:tk.o.id,op:tk.op,n,min:tk.op==="build"?n*S.build[tk.o.d]:bt(n,tk.op==="flash"?S.flash:S.test),day:ASOF}))}
+  else if(t.dataset.undo)act(()=>{S.done=S.done.filter(x=>x.id!==+t.dataset.undo)});
+  else if(t.dataset.dq){const x=S.done.find(x=>x.id===+t.dataset.dq);if(!x)return;const n=Math.max(0,Math.round(+t.value||0));const o=S.orders.find(o=>o.id===x.o);
+    act(()=>{const y=S.done.find(y=>y.id===x.id);if(n===0){S.done=S.done.filter(z=>z.id!==x.id);return}y.n=n;y.min=y.op==="build"?n*S.build[o?o.d:DK[0]]:bt(n,y.op==="flash"?S.flash:S.test)})}
+  else if(t.dataset.day){const v=Math.max(0,Math.min(24,+t.value||0));act(()=>{S.over[t.dataset.day]=v})}});
+$("days").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.clr)act(()=>{delete S.over[b.dataset.clr]});
+  if(b.id==="allDone"){const d=P.days[0];act(()=>{for(const tk of d.tasks)S.done.push({id:S.nextDone++,o:tk.o.id,op:tk.op,n:tk.n,min:tk.m,day:ASOF})})}});
+$("tally").addEventListener("click",e=>{const b=e.target.closest("[data-ot]");if(!b)return;const day=b.dataset.day,add=+b.dataset.add;act(()=>{S.over[day]=Math.min(24,capOf(day)+add)})});
+$("oed").addEventListener("change",e=>{const t=e.target,f=t.dataset.oe;if(!f)return;const o=S.orders.find(o=>o.id===+t.dataset.id);act(()=>{const y=S.orders.find(x=>x.id===o.id);y[f]=f==="q"?Math.max(1,Math.round(+t.value||1)):t.value})});
+$("oed").addEventListener("click",e=>{const id=e.target.dataset.odel;if(id)act(()=>{S.orders=S.orders.filter(o=>o.id!==+id);S.done=S.done.filter(d=>d.o!==+id)})});
+$("no-add").addEventListener("click",()=>act(()=>S.orders.push({id:S.nextId++,d:$("no-d").value,q:Math.max(1,+$("no-q").value||1),due:$("no-due").value})));
+$("bed").addEventListener("change",e=>{const k=e.target.dataset.bm;if(k)act(()=>{S.build[k]=Math.max(0,+e.target.value||0)})});
+for(const el of document.querySelectorAll("[data-i]"))el.addEventListener("change",()=>{const k=el.dataset.i;act(()=>{S[k]=k==="mode"?el.value:Math.max(k==="batch"?1:0,+el.value||0)})});
+$("i-pro").addEventListener("change",e=>act(()=>{S.pro=e.target.checked}));
+$("asof").addEventListener("change",e=>{if(e.target.value){ASOF=e.target.value;render()}});
+$("undo").addEventListener("click",()=>{if(!U.length)return;S=JSON.parse(U.pop());save();render()});
+$("reset").addEventListener("click",()=>act(()=>{S=fresh()}));
+$("imp-go").addEventListener("click",()=>{let j;try{j=JSON.parse($("imp").value)}catch(e){$("imp-msg").textContent="That isn't valid JSON.";return}
+  act(()=>{for(const[p,x]of Object.entries(j.inventory||{}))if(S.inv[p])S.inv[p]={on_hand:+x.on_hand||0,defective:+x.defective||0,mult:Math.max(1,+x.order_multiple||1)};
+    if(j.purchase_orders)S.lots=j.purchase_orders.filter(l=>S.inv[l.part_id]).map((l,i)=>({id:l.id||i+1,p:l.part_id,q:+l.qty||0,t:Date.parse(l.placed)||Date.now(),car:l.carrier||"",trk:l.tracking||"",eta:l.eta||""}));
+    if(j.orders){const keep=new Set(j.orders.map(o=>o.id));S.orders=j.orders.filter(o=>DRONES[o.drone]).map(o=>({id:o.id,d:o.drone,q:+o.qty||1,due:o.needed_by||""}));S.done=S.done.filter(d=>keep.has(d.o));S.nextId=1+Math.max(0,...S.orders.map(o=>o.id))}
+    for(const[k,m]of Object.entries(j.production_minutes||{}))if(S.build[k]!=null&&m.build_per_unit!=null)S.build[k]=+m.build_per_unit;
+    const st=j.settings||{};if(st.supplier_lead_time_days!=null)S.lead=+st.supplier_lead_time_days;if(st.reorder_point_units!=null)S.thr=+st.reorder_point_units;if(st.line_hours_per_day!=null)S.hours=+st.line_hours_per_day;if(st.shift_start_hour!=null)S.start=+st.shift_start_hour});
+  $("imp-msg").textContent="Loaded."});
+render();
+}
+</script><script>document.addEventListener("click",e=>{const a=e.target.closest("[data-go]");if(!a)return;e.preventDefault();try{parent.postMessage({jarvisGo:a.dataset.go},"*")}catch(_){}})</script></body></html>

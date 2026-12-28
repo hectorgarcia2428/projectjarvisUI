@@ -1,0 +1,57 @@
+# --- Secrets and credentials (never commit) ---
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+secrets.*
+credentials*.json
+service-account*.json
+*.secret
+config.local.*
+
+# --- Real company data (keep only the *.sample.* files in git) ---
+# Real exports from the control room contain stock, orders, prices and supplier tracking numbers.
+control_room_export.json
+*.export.json
+data/private/
+*.real.csv
+*.real.json
+
+# --- Databases ---
+*.db
+*.sqlite
+*.sqlite3
+
+# --- Python ---
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist-python/
+build-python/
+
+# --- Node (if a front-end toolchain is added later) ---
+node_modules/
+npm-debug.log*
+
+# --- Editors and OS ---
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db
+
+# --- Logs and scratch ---
+*.log
+tmp/
+scratch/

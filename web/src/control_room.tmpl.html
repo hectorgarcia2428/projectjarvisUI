@@ -1,0 +1,510 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jarvis Inventory Control</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm control-room instrument; facts first, alerts unmistakable.
+   IDEA: a shop-floor board: stock gauges on top, the production queue as a strip of work on the line.
+   PICTURE: four drone gauges, each with an order-size slider that quotes a delivery date live.
+   COLOUR and TYPE: white, ink, ultramarine accent, red only for reorder or late; Spectral titles, Inter body.
+   LAYOUT: gauges + quotes, then queue with new-order box, then alerts/actions, then parts ledger. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0d0e18);--ink:light-dark(#14110f,#ecebf3);--mut:light-dark(#5d6170,#9da1b4);--line:light-dark(#e3e5ec,#262838);--panel:light-dark(#f5f6fa,#151726);--acc:light-dark(#1d2bd8,#7f8cff);--red:light-dark(#c62828,#ff6b6b);--amb:light-dark(#a15c00,#f0b04a);--ok:light-dark(#1d2bd8,#7f8cff)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(20px,3vw,40px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1,h2{font-family:Spectral,Georgia,serif;font-weight:600;line-height:1.05;text-wrap:balance;margin:0}
+h1{font-size:clamp(30px,4vw,44px)}h2{font-size:24px;margin-bottom:12px}
+.sub{color:var(--mut);margin:8px 0 0}.note{font-size:13px;color:var(--mut)}
+.top{display:flex;flex-wrap:wrap;gap:12px;justify-content:space-between;align-items:end}
+.btns{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button,select,input{font:inherit;font-size:16px;color:var(--ink)}
+button{min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);background:var(--bg);cursor:pointer;white-space:nowrap}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff}button.warn{border-color:var(--red);color:var(--red)}
+button.sm{min-height:36px;padding:0 10px;font-size:14px}
+button:disabled{opacity:.45;cursor:not-allowed}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+input,select{min-height:44px;padding:0 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);width:100%}
+input[type=range]{padding:0;border:0;accent-color:var(--acc);min-height:36px}
+label{font-size:13px;color:var(--mut);display:block}
+.kpis{display:flex;flex-wrap:wrap;gap:28px;margin-top:16px}.kpis div{font-size:13px;color:var(--mut)}.kpis b{display:block;font-family:Spectral,serif;font-size:26px;color:var(--ink);font-weight:600;line-height:1.1;white-space:nowrap}
+.gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
+.g{background:var(--panel);border-radius:12px;padding:16px;display:flex;flex-direction:column}
+.g .n{font-family:Spectral,serif;font-size:clamp(40px,5vw,56px);line-height:1;font-variant-numeric:tabular-nums}
+.g .nm{font-weight:600}.g .bn{font-size:13px;color:var(--mut);margin-top:6px}
+.meter{position:relative;height:14px;border-radius:7px;background:var(--line);margin:14px 0 18px}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:7px;transition:width .5s}
+.meter b{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink)}
+.meter span{position:absolute;top:18px;font-size:11px;color:var(--mut);transform:translateX(-50%)}
+.quote{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.quote .qs{display:flex;justify-content:space-between;font-size:13px;color:var(--mut)}.quote .qs strong{color:var(--ink);font-size:15px}
+.quote .del{font-family:Spectral,serif;font-size:22px;line-height:1.15;margin-top:4px}
+.quote .det,.det{font-size:13px;color:var(--mut);margin-top:4px}
+.bk{display:flex;height:12px;border-radius:6px;overflow:hidden;background:var(--line);margin:8px 0 4px}.bk i{display:block;height:100%;min-width:2px}
+.bkl{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12px;color:var(--mut)}.bkl i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.split{padding:6px 8px;background:color-mix(in srgb,var(--acc) 8%,transparent);border-radius:6px;color:var(--ink)!important}
+.tiers{display:grid;gap:2px;font-size:13px;color:var(--mut);margin:-6px 0 10px}.tiers b{color:var(--ink);font-variant-numeric:tabular-nums}.tiers i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:6px;vertical-align:-1px}
+.meter i.t2{opacity:.45}.meter i.t3{opacity:.18}
+code{font-size:13px}
+.cvw{margin-top:10px}.cvw .qs{display:flex;justify-content:space-between;font-size:11px;color:var(--mut)}.cv{width:100%;height:56px;display:block;background:var(--bg);border-radius:6px}
+table.mini{font-size:13px;margin-top:6px}table.mini th,table.mini td{padding:4px 6px}
+.pill{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.p-red{background:color-mix(in srgb,var(--red) 15%,transparent);color:var(--red)}
+.p-amb{background:color-mix(in srgb,var(--amb) 15%,transparent);color:var(--amb)}
+.p-ok{background:color-mix(in srgb,var(--ok) 13%,transparent);color:var(--ok)}
+.hist{margin-top:18px;background:var(--panel);border-radius:12px;padding:14px 16px}
+.fig{position:relative;min-height:220px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:14px;font-size:13px}.legend i{display:inline-block;width:14px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px}
+.card{border:1px solid var(--line);border-radius:12px;padding:18px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px}.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.form{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;align-items:end}
+.newo{background:var(--panel);border-radius:12px;padding:16px;margin-bottom:18px}
+.verdict{font-family:Spectral,serif;font-size:28px;line-height:1.1;margin:10px 0 4px}
+.strip{position:relative;height:40px;background:var(--panel);border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.strip div{position:absolute;top:0;bottom:0;font-size:12px;color:#fff;padding:10px 6px;white-space:nowrap;overflow:hidden;border-right:2px solid var(--bg)}
+.strip .now{position:absolute;top:0;bottom:0;width:2px;background:var(--ink);padding:0;border:0}
+.feed{max-height:460px;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.ev{border-left:3px solid var(--line);padding:6px 10px;font-size:14px}.ev.red{border-color:var(--red)}.ev.ok{border-color:var(--acc)}
+.ev time{display:block;font-size:12px;color:var(--mut)}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:14px}th,td{padding:8px 8px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+th{font-weight:600;font-size:13px;color:var(--mut);white-space:nowrap}td.r,th.r{text-align:right;font-variant-numeric:tabular-nums}
+td input,td select{min-height:36px}td input[type=number]{width:84px;text-align:right}td select{width:auto}
+td.nw{white-space:nowrap}
+.cov{position:relative;width:130px;height:10px;background:var(--line);border-radius:5px}.cov i{position:absolute;inset:0 auto 0 0;border-radius:5px}.cov b{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:end;margin-bottom:12px}.filters>div{width:200px}
+details{margin-top:18px}textarea{width:100%;min-height:140px;font:13px/1.4 ui-monospace,monospace;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.caplg{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:12px;color:var(--mut);margin:14px 0 6px}.caplg i{display:inline-block;width:12px;height:12px;border-radius:2px;margin-right:6px;vertical-align:-2px}
+.caplg i.tl{width:2px;background:var(--red)}
+.hatch{background:repeating-linear-gradient(135deg,var(--amb) 0 4px,color-mix(in srgb,var(--amb) 35%,transparent) 4px 8px)!important}
+.caprow{display:grid;grid-template-columns:170px minmax(0,1fr) 300px;gap:16px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.caprow .nm{font-weight:600}.caprow .st{font-size:13px;color:var(--mut)}
+.capbar{position:relative;margin-bottom:14px;height:26px;background:var(--panel);border-radius:6px;display:flex}
+.capbar>i{display:block;height:100%}.capbar>i:first-child{border-radius:6px 0 0 6px}
+.capbar b{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--red)}
+.capbar u{position:absolute;top:30px;font-size:11px;color:var(--red);text-decoration:none;transform:translateX(-50%);white-space:nowrap}
+.capax{display:flex;justify-content:space-between;font-size:11px;color:var(--mut);margin-top:16px}
+@media(max-width:900px){.caprow{grid-template-columns:minmax(0,1fr)}}
+.chk{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--ink);min-height:44px}.chk input{width:20px;min-height:20px}
+@media(max-width:1000px){.gauges{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.form{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.g .n{font-size:40px}.gauges{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.meter i{transition:none}}
+</style></head><body>
+<header class="band" style="padding-bottom:0"><div class="wrap top">
+  <div><h1 id="headline">Jarvis inventory control room</h1>
+  <p class="sub" id="subline">Unmanned Industries — stock, production queue and delivery quotes, updated live.</p></div>
+  <div class="btns"><a href="#to-do" data-go="to-do" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);color:var(--acc);text-decoration:none">Production to-do</a><button id="recalc">Recalculate from now</button><button id="undo">Undo</button><button id="reset" class="warn">Reset sample</button></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+  <div class="kpis" id="kpis"></div>
+  <div class="gauges" id="gauges"></div>
+  <p class="note">Sample inventory, orders and production times. Each slider quotes a new order placed now: it waits behind the queue, then for any parts that are short (open PO shipments first, at their tracked ETA or, with no tracking yet, the lead-time estimate; then new purchases), then build, test, pack and transit. The curve shows how delivery jumps as order size outruns stock. Change times under Settings; paste real stock at the bottom.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Production queue</h2>
+  <div class="newo">
+    <strong>New order</strong>
+    <div class="form" style="margin-top:8px">
+      <div><label for="n-drone">Drone</label><select id="n-drone"></select></div>
+      <div><label for="n-qty">Quantity</label><input id="n-qty" type="number" min="1" value="50"></div>
+      <div><label for="n-due">Customer needs it by</label><input id="n-due" type="date"></div>
+      <div><button class="pri" id="n-add" style="width:100%">Add to queue</button></div>
+    </div>
+    <div id="n-res"></div>
+  </div>
+  <div class="strip" id="strip" aria-label="Line schedule"></div>
+  <p class="note" id="stripNote"></p>
+  <div class="scroll"><table><thead><tr><th>#</th><th>Drone</th><th class="r">Qty</th><th>Received</th><th>Parts</th><th class="r">Line time</th><th>Start</th><th>Ready to ship</th><th>Delivered</th><th>Needed by</th><th></th></tr></thead><tbody id="qbody"></tbody></table></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="top"><div><h2 style="margin:0">Inventory capacity vs open orders</h2><p class="note" style="margin:6px 0 0">Parts only, no manufacturing time. Each bar is one drone's capacity in units: open orders it can fill from stock, open orders waiting on incoming parts or a purchase, then what's left free, then what incoming shipments add.</p></div>
+  <div style="width:260px"><label for="cap-thr">Safety threshold: units free after open orders</label><input id="cap-thr" type="number" min="0"></div></div>
+  <div class="caplg"><span><i style="background:var(--ink)"></i>Open orders, from stock</span><span><i class="hatch"></i>Open orders, waiting on open POs</span><span><i style="background:var(--red)"></i>Open orders, parts not ordered</span><span><i style="background:var(--acc)"></i>Free on shelf</span><span><i style="background:var(--acc);opacity:.45"></i>+ tracked shipments</span><span><i style="background:var(--acc);opacity:.18"></i>+ untracked POs</span><span><i class="tl"></i>Threshold</span></div>
+  <div id="capRows"></div>
+  <div class="newo" id="capPlan" style="margin-top:14px"></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap two">
+  <div class="card">
+    <div class="tabs" role="tablist">
+      <button role="tab" data-t="po" aria-selected="true">Reorder & receive</button>
+      <button role="tab" data-t="ship" aria-selected="false">Shipments</button>
+      <button role="tab" data-t="defect" aria-selected="false">Log defects</button>
+      <button role="tab" data-t="set" aria-selected="false">Settings</button>
+    </div>
+    <div id="t-po">
+      <p class="note" style="margin-top:0">Places the suggested bulk orders: each part goes back up to the baseline, rounded to its order multiple.</p>
+      <div id="po-sum"></div>
+      <div class="btns" style="margin-top:12px"><button class="pri" id="po-place">Place suggested POs</button><button id="po-arr">Receive POs due by now</button><button id="po-recv">Receive all open POs</button></div>
+    </div>
+    <div id="t-ship" hidden>
+      <p class="note" style="margin-top:0">Parts ship separately, so one PO can arrive as several shipments. A drone counts as <strong>confirmed buildable</strong> only once every missing part has a tracking number; that tracked ETA then replaces the lead-time estimate.</p>
+      <div class="form" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+        <div style="grid-column:1/-1"><label for="sh-lot">Open PO</label><select id="sh-lot"></select></div>
+        <div><label for="sh-qty">Qty in this shipment</label><input id="sh-qty" type="number" min="1"></div>
+        <div><label for="sh-car">Carrier</label><input id="sh-car" placeholder="UPS, FedEx, DHL…"></div>
+        <div><label for="sh-trk">Tracking number</label><input id="sh-trk" autocomplete="off"></div>
+        <div><label for="sh-eta">ETA</label><input id="sh-eta" type="date"></div>
+      </div>
+      <div class="btns" style="margin-top:10px"><button class="pri" id="sh-go">Save shipment</button><span class="note" id="sh-hint"></span></div>
+      <details><summary>Paste shipment notices (CSV)</summary>
+        <p class="note">Columns: part_id,qty,carrier,tracking,eta (YYYY-MM-DD). Each line goes to the oldest untracked PO for that part and splits it if the quantity is smaller.</p>
+        <textarea id="sh-csv" placeholder="MOTOR_3115_900KV,100,UPS,1Z999AA10123456784,2026-12-08"></textarea><div class="btns"><button class="pri" id="sh-csv-go">Load notices</button><span class="note" id="sh-msg"></span></div>
+      </details>
+      <div id="po-open"></div>
+    </div>
+    <div id="t-defect" hidden>
+      <p class="note" style="margin-top:0">Defective parts come out of usable stock immediately.</p>
+      <div class="form" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+        <div><label for="d-part">Part</label><select id="d-part"></select></div>
+        <div><label for="d-qty">Qty defective</label><input id="d-qty" type="number" min="1" value="5"></div>
+      </div>
+      <div class="btns" style="margin-top:12px"><button class="pri" id="d-go">Log defective</button><button id="d-scrap">Scrap all defective</button></div>
+    </div>
+    <div id="t-set" hidden>
+      <strong>Production time per drone</strong>
+      <div class="scroll"><table><thead><tr><th>Drone</th><th class="r">Build min / unit</th><th class="r">Flight test min / unit</th><th class="r">Pack min / 50 units</th></tr></thead><tbody id="tbody-times"></tbody></table></div>
+      <div class="form" style="margin-top:14px">
+        <div><label for="s-hpd">Line hours per work day</label><input id="s-hpd" type="number" min="1" max="24"></div>
+        <div><label for="s-start">Shift starts (hour, 0–23)</label><input id="s-start" type="number" min="0" max="23"></div>
+        <div><label for="s-transit">Shipping transit (days)</label><input id="s-transit" type="number" min="0"></div>
+        <div><label for="s-lead">Supplier lead time, all parts (days)</label><input id="s-lead" type="number" min="0"></div>
+        <div><label for="s-base">Baseline (units)</label><input id="s-base" type="number" min="1"></div>
+        <div><label for="s-rop">Reorder below (units)</label><input id="s-rop" type="number" min="1"></div>
+      </div>
+      <label class="chk"><input type="checkbox" id="s-shared"> One shared line (orders wait in one queue). Off = each drone has its own line.</label>
+      <p class="note">Work days are Monday to Friday. Lead time and transit are calendar days. Every part arrives the same number of days after its PO, whatever the quantity.</p>
+      <details style="margin-top:8px"><summary>Price list (hard-coded)</summary><p class="note">Unit prices used for every purchase cost. They live in the code (<code>PRICES</code> here, <code>prices</code> in bom.json), not in stock imports. Current values are placeholders.</p><div class="scroll" style="max-height:260px;overflow-y:auto"><table class="mini"><tbody id="priceList"></tbody></table></div></details>
+    </div>
+  </div>
+  <div class="card"><h2>Notifications</h2><div class="feed" id="feed"></div></div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <div class="hist">
+    <div class="top"><strong>Free buildable units after each action</strong><div class="legend" id="legend"></div></div>
+    <div class="fig" id="fig"><svg id="chart" role="img" aria-label="Buildable units history"></svg></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Parts ledger</h2>
+  <div class="filters">
+    <div><label for="f-view">Show</label><select id="f-view"><option value="all">All parts</option><option value="alert">Reorder needed</option><option value="shared">Shared parts</option></select></div>
+    <div><label for="f-drone">Drone</label><select id="f-drone"><option value="">Any drone</option></select></div>
+    <div><label for="f-q">Search</label><input id="f-q" placeholder="Part name"></div>
+  </div>
+  <div class="scroll"><table><thead><tr><th>Part</th><th>Used by</th><th class="r">On hand</th><th class="r">Defective</th><th class="r">Held for queue</th><th class="r">In transit (tracked)</th><th class="r">Ordered (no tracking)</th><th class="r">Free</th><th>Covers (75 | 100)</th><th>Status</th><th class="r">Suggested order</th></tr></thead><tbody id="tbody"></tbody></table></div>
+  <p class="note">"Held for queue" is stock set aside for queued orders, first order first. "Covers" = free stock plus open POs, in units of every drone that uses the part.</p>
+  <details><summary>Paste stock counts (CSV)</summary>
+    <p class="note">Columns: part_id,on_hand,defective,on_order,order_multiple. Only parts already in the parts list are read. Prices and lead time are set in the code, not here.</p>
+    <textarea id="csv"></textarea><div class="btns"><button class="pri" id="csv-go">Load CSV</button><span class="note" id="csv-msg"></span></div>
+  </details>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Export to Jarvis</h2>
+  <p class="note" style="margin-top:0">Everything in the control room as one JSON record: inventory, every PO shipment with carrier, tracking and ETA, the production queue, settings, and a computed snapshot. <code>jarvis_inventory.py --state</code> reads this file. Paste a record back in to restore it.</p>
+  <textarea id="exp" readonly style="min-height:200px"></textarea>
+  <div class="btns" style="margin-top:8px"><button class="pri" id="exp-copy">Copy JSON</button><button id="exp-load">Load pasted JSON</button><span class="note" id="exp-msg"></span></div>
+</div></section>
+
+<script>
+{
+/*CONSTS*/
+const USE={};for(const[d,v]of Object.entries(DRONES))for(const[p,q]of Object.entries(v.bom))(USE[p]=USE[p]||{})[d]=q;
+const DK=Object.keys(DRONES);
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const money=n=>"$"+Math.round(n).toLocaleString();
+const DAY=864e5,MIN=6e4;
+const fD=t=>new Date(t).toLocaleDateString(undefined,{weekday:"short",month:"short",day:"numeric"});
+const fDT=t=>new Date(t).toLocaleString(undefined,{weekday:"short",month:"short",day:"numeric",hour:"numeric",minute:"2-digit"});
+const hrs=m=>m<60?`${Math.round(m)} min`:`${(m/60).toFixed(m<600?1:0)} h`;
+const ymd=t=>{const d=new Date(t);return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`};
+const endOfDay=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,23,59).getTime()};
+const etaT=s=>{const[y,m,d]=s.split("-").map(Number);return new Date(y,m-1,d,12).getTime()};
+const estArr=l=>l.t+S.inv[l.p].lead*DAY;
+const tracked=l=>!!(l.trk&&l.eta);
+const arrOf=l=>tracked(l)?etaT(l.eta):estArr(l);
+function syncOO(){for(const x of Object.values(S.inv))x.on_order=0;for(const l of S.lots)S.inv[l.p].on_order+=l.q}
+function lotStatus(l){if(!tracked(l))return{c:"amb",t:"Ordered, no tracking"};const a=arrOf(l),late=Math.round((a-estArr(l))/DAY);
+  if(a<NOW-12*3600e3)return{c:"red",t:"Overdue"};if(late>0)return{c:"red",t:`In transit, delayed ${late}d`};return{c:"ok",t:"In transit"}}
+
+let NOW=Date.now();
+function fresh(){const inv={};for(const[p,oh,df,lt,uc,om]of SAMPLE)inv[p]={on_hand:oh,defective:df,on_order:0,lead:lt,cost:uc,mult:om};
+  const times={};for(const k of DK)times[k]={b:10,t:4,p:20};
+  const h=3600e3;
+  return{inv,times,settings:{base:100,rop:75,transit:3,hpd:8,start:8,shared:true,thr:50,lead:LEAD_DAYS_DEFAULT},
+    orders:[{id:1,d:"MARAUDER_10",q:5,rec:NOW-26*h,due:ymd(NOW+3*DAY)},{id:2,d:"MARAUDER_7",q:20,rec:NOW-20*h,due:ymd(NOW+5*DAY)},{id:3,d:"UI_T100",q:30,rec:NOW-4*h,due:ymd(NOW+7*DAY)}],
+    lots:[{id:1,p:"MOTOR_3115_900KV",q:100,t:NOW-10*DAY,car:"UPS",trk:"1Z84A9E70312345678",eta:ymd(NOW+3*DAY)},{id:2,p:"MOTOR_3115_900KV",q:100,t:NOW-10*DAY,car:"",trk:"",eta:""},
+      {id:3,p:"T100_BATTERY_PAD",q:100,t:NOW-5*DAY,car:"USPS",trk:"9400111202555842761",eta:ymd(NOW+2*DAY)},{id:4,p:"STRAP_350MM",q:100,t:NOW-3*DAY,car:"",trk:"",eta:""},
+      {id:5,p:"ESAD_SPEAKER_SPRING",q:50,t:NOW-12*DAY,car:"FedEx",trk:"772233445566",eta:ymd(NOW+6*DAY)}],nextLot:6,
+    nextId:4,log:[{t:NOW,k:"ok",m:"Loaded sample inventory, 3 hypothetical orders (5 Marauder 10\", 20 Marauder 7\", 30 UI T100) and 5 PO shipments."}],hist:[]}}
+let S,undoStack=[];
+try{S=JSON.parse(localStorage.getItem("jarvis-cr4"))}catch(e){}
+if(!S||!S.inv||!S.times)S=fresh();
+function normalize(){if(S.settings.thr==null)S.settings.thr=50;if(S.settings.lead==null)S.settings.lead=LEAD_DAYS_DEFAULT;
+  for(const[p,x]of Object.entries(S.inv)){x.lead=S.settings.lead;x.cost=PRICES[p]??0}if(!S.lots)S.lots=[];if(!S.nextLot)S.nextLot=1+Math.max(0,...S.lots.map(l=>l.id||0));for(const l of S.lots){if(!l.id)l.id=S.nextLot++;l.trk=l.trk||"";l.car=l.car||"";l.eta=l.eta||""}syncOO()}
+normalize();
+const save=()=>{try{localStorage.setItem("jarvis-cr4",JSON.stringify(S))}catch(e){}};
+const snap=()=>{undoStack.push(JSON.stringify(S));if(undoStack.length>30)undoStack.shift()};
+
+// ---------- work calendar ----------
+const isWork=d=>d.getDay()%6!==0;
+function align(t){const st=S.settings,d=new Date(t);for(let i=0;i<30;i++){const s=new Date(d.getFullYear(),d.getMonth(),d.getDate(),st.start).getTime(),e=s+st.hpd*3600e3;
+  if(isWork(d)){if(t<s)return s;if(t<e)return t}d.setDate(d.getDate()+1);d.setHours(0,0,0,0);t=d.getTime()}return t}
+function addWorkMin(t,m){const st=S.settings;t=align(t);for(let i=0;i<5000;i++){const d=new Date(t),e=new Date(d.getFullYear(),d.getMonth(),d.getDate(),st.start).getTime()+st.hpd*3600e3,av=(e-t)/MIN;
+  if(m<=av)return t+m*MIN;m-=av;t=align(e+1)}return t}
+const lineMin=(d,q)=>{const x=S.times[d];return q*(x.b+x.t)+Math.ceil(q/50)*x.p};
+
+// ---------- allocation + schedule ----------
+function run(orders,ignoreParts){const RD=r=>ignoreParts?r.o.rec:r.ready;
+  const pool={};for(const[p,x]of Object.entries(S.inv))pool[p]=Math.max(0,x.on_hand-x.defective);
+  const lots={};for(const l of S.lots)(lots[l.p]=lots[l.p]||[]).push({id:l.id,a:arrOf(l),q:l.q,trk:tracked(l)});for(const k in lots)lots[k].sort((x,y)=>x.a-y.a);
+  const res=orders.map(o=>{
+    const alloc={},short=[];let ready=o.rec;
+    for(const[p,per]of Object.entries(DRONES[o.d].bom)){const need=per*o.q,take=Math.min(need,pool[p]);pool[p]-=take;alloc[p]=take;
+      if(need>take){let rem=need-take,arr=o.rec,po=0,est=false;for(const l of(lots[p]||[])){if(!rem)break;const u=Math.min(rem,l.q);if(u>0){l.q-=u;rem-=u;po+=u;arr=Math.max(arr,l.a);if(!l.trk)est=true}}
+        if(rem>0){arr=Math.max(arr,o.rec+S.inv[p].lead*DAY);est=true}short.push({p,n:need-take,po,buy:rem,arr,est});ready=Math.max(ready,arr)}}
+    const due=o.due?endOfDay(o.due):null;return{o,alloc,short,ready,mins:lineMin(o.d,o.q),due}});
+  // schedule: on each line, run the highest-priority order whose parts are ready; never let the line sit idle behind a parts wait
+  const lines={};res.forEach((r,i)=>{const k=S.settings.shared?"all":r.o.d;(lines[k]=lines[k]||[]).push(r)});
+  for(const L of Object.values(lines)){let cur=align(NOW),left=[...L];
+    while(left.length){let i=left.findIndex(r=>align(Math.max(RD(r),NOW))<=cur);
+      if(i<0){cur=align(Math.min(...left.map(r=>Math.max(RD(r),NOW))));continue}
+      const r=left.splice(i,1)[0];r.start=cur;r.fin=addWorkMin(cur,r.mins);cur=r.fin}}
+  for(const r of res){r.del=r.fin+S.settings.transit*DAY;r.late=r.due!==null&&r.del>r.due;r.slack=r.due?Math.floor((r.due-r.del)/DAY):null}
+  const tr={},al={};for(const p in pool){const L=lots[p]||[];tr[p]=pool[p]+L.filter(l=>l.trk).reduce((a,l)=>a+l.q,0);al[p]=tr[p]+L.filter(l=>!l.trk).reduce((a,l)=>a+l.q,0)}
+  return{pool,res,tr,al,lots}}
+function confirmInfo(Rr,d){const n=buildable(Rr.tr,d).n;let last=0;for(const[p,per]of Object.entries(DRONES[d].bom)){let need=n*per-Rr.pool[p];if(need<=0)continue;
+  for(const l of(Rr.lots[p]||[]).filter(l=>l.trk&&l.q>0)){if(need<=0)break;need-=l.q;last=Math.max(last,l.a)}}return{n,last}}
+function quote(d,q,due){const r=run(S.orders.concat([{id:0,d,q,rec:NOW,due:due||""}]));return{...r.res.at(-1),pool:r.pool}}
+function lineFree(d){const L=(R?R.res:[]).filter(r=>S.settings.shared||r.o.d===d);return align(L.length?Math.max(...L.map(r=>r.fin)):NOW)}
+function splitQuote(d,q,n0){const r=run(S.orders.concat([{id:0,d,q:n0,rec:NOW,due:""},{id:0,d,q:q-n0,rec:NOW,due:""}]));return[r.res.at(-2),r.res.at(-1)]}
+const SIZES=Array.from({length:50},(_,i)=>(i+1)*10);
+const days=t=>Math.max(0,Math.ceil((t-NOW)/DAY));
+function detail(x,d,q,big){
+  const free=lineFree(d),qWait=Math.max(0,Math.min(x.start,free)-NOW),pWait=Math.max(0,x.start-Math.max(free,NOW)),span=Math.max(1,x.del-NOW),pc=v=>v/span*100;
+  const bound=x.short.length&&x.ready>free?"parts":"queue",T=S.times[d],lt=x.mins||1;
+  const seg=(w,c,t)=>w>0?`<i style="width:${pc(w)}%;background:${c}" title="${t}"></i>`:"";
+  const bar=`<div class="bk">${seg(qWait,"#9aa0b4","Queue ahead")}${seg(pWait,"var(--red)","Waiting on parts")}${seg((x.fin-x.start)*(q*T.b/lt),"#1d2bd8","Build")}${seg((x.fin-x.start)*(q*T.t/lt),"#0f8b8d","Flight test")}${seg((x.fin-x.start)*(Math.ceil(q/50)*T.p/lt),"#6a3fd6","Pack")}${seg(x.del-x.fin,"#b26a00","Transit")}</div>
+   <div class="bkl"><span><i style="background:#9aa0b4"></i>Queue ${hrsCal(qWait)}</span>${pWait>0?`<span><i style="background:var(--red)"></i>Parts ${hrsCal(pWait)}</span>`:""}<span><i style="background:#1d2bd8"></i>Line ${hrs(x.mins)}</span><span><i style="background:#b26a00"></i>Transit ${S.settings.transit}d</span></div>`;
+  const n0=buildable(R.pool,d).n,buy=x.short.filter(s=>s.buy>0),po=x.short.filter(s=>s.po>0),cost=buy.reduce((a,s)=>a+s.buy*S.inv[s.p].cost,0),crit=x.short.slice().sort((a,b)=>b.arr-a.arr)[0];
+  let h=`${bar}<div class="det">Line frees up ${fDT(free)} · starts ${fDT(x.start)} · ready ${fDT(x.fin)}</div>
+   <div class="det">${bound==="parts"?`<strong style="color:var(--red)">Parts-bound:</strong> new inventory sets the date, not the queue.`:`<strong>Queue-bound:</strong> parts are ready before the line is.`} In stock for ${Math.min(n0,q)} of ${q} units.</div>`;
+  if(x.short.length){h+=`<div class="det">${buy.length?`Buy now: <strong>${money(cost)}</strong> across ${buy.length} part${buy.length>1?"s":""}`:"No new buying needed"}${po.length?` · ${po.length} covered by open POs`:""} · last to arrive: ${esc(PARTS[crit.p])}, ${fD(crit.arr)}${crit.est?" (estimate: no tracking yet)":" (tracked)"}</div>`;
+    if(big)h+=`<div class="scroll"><table class="mini"><thead><tr><th>Part short</th><th class="r">Short</th><th class="r">From open PO</th><th class="r">Buy now</th><th class="r">Cost</th><th>Arrives</th><th>Basis</th></tr></thead><tbody>${x.short.slice().sort((a,b)=>b.arr-a.arr).map(s=>`<tr><td>${esc(PARTS[s.p])}</td><td class="r">${s.n}</td><td class="r">${s.po||"—"}</td><td class="r">${s.buy||"—"}</td><td class="r">${s.buy?money(s.buy*S.inv[s.p].cost):"—"}</td><td class="nw">${fD(s.arr)}</td><td class="nw">${s.est?`<span class="pill p-amb">Estimate</span>`:`<span class="pill p-ok">Tracked</span>`}</td></tr>`).join("")}</tbody></table></div>`;
+    if(n0>0&&n0<q){const[a,b]=splitQuote(d,q,n0);h+=`<div class="det split">Ship in two: <strong>${n0}</strong> delivered ${fD(a.del)}, remaining <strong>${q-n0}</strong> ${fD(b.del)}</div>`}}
+  return h}
+const hrsCal=ms=>ms<=0?"none":ms<DAY?`${Math.round(ms/36e5)} h`:`${(ms/DAY).toFixed(ms<10*DAY?1:0)} d`;
+function curveSVG(k){const pts=SIZES.map(q=>[q,days(quote(k,q).del)]),mx=Math.max(...pts.map(p=>p[1]),1),mn=Math.min(...pts.map(p=>p[1]));
+  const X=q=>(q-10)/490*200,Y=v=>56-(v/mx)*52;let path="";pts.forEach(([q,v],i)=>{path+=(i?`H${X(q)}V${Y(v)}`:`M0 ${Y(v)}`)});
+  return{svg:`<svg viewBox="0 0 200 60" preserveAspectRatio="none" class="cv"><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2" vector-effect="non-scaling-stroke"/><line class="mk" x1="0" x2="0" y1="0" y2="60" stroke="var(--red)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`,mn,mx}}
+
+let R;const usable=p=>R.pool[p];
+const perSet=p=>Object.values(USE[p]).reduce((a,b)=>a+b,0);
+function buildable(pool,d){let best=1e9,bn="";for(const[p,q]of Object.entries(DRONES[d].bom)){const n=Math.floor(pool[p]/q);if(n<best){best=n;bn=p}}return{n:best,bn}}
+function partRow(pool,p){const x=S.inv[p],ps=perSet(p),pos=pool[p]+x.on_order,cov=Math.floor(pos/ps),alert=cov<S.settings.rop;
+  return{p,x,ps,pos,cov,alert,order:alert?Math.ceil((S.settings.base*ps-pos)/x.mult)*x.mult:0}}
+const alertsOf=pool=>Object.keys(USE).map(p=>partRow(pool,p)).filter(r=>r.alert);
+
+function record(label){const pool=run(S.orders).pool;S.hist.push({label,v:Object.fromEntries(DK.map(d=>[d,buildable(pool,d).n]))});if(S.hist.length>40)S.hist.shift()}
+function act(label,fn){snap();const R0=run(S.orders),before=new Set(alertsOf(R0.pool).map(r=>r.p)),c0=Object.fromEntries(DK.map(k=>[k,confirmInfo(R0,k).n]));fn();syncOO();
+  const R1=run(S.orders),now=alertsOf(R1.pool);S.log.unshift({t:Date.now(),k:"",m:label});
+  for(const k of DK){const c=confirmInfo(R1,k),sh=buildable(R1.pool,k).n;if(c.n>c0[k]&&c.n>sh)S.log.unshift({t:Date.now(),k:"ok",m:`Confirmed: ${DRONES[k].name} can build ${c.n} once tracked shipments land (last one ${fD(c.last)}). ${sh} on the shelf today.`});
+    else if(c.n<c0[k])S.log.unshift({t:Date.now(),k:"red",m:`${DRONES[k].name} confirmed buildable fell from ${c0[k]} to ${c.n}.`})}
+  for(const r of now)if(!before.has(r.p))S.log.unshift({t:Date.now(),k:"red",m:`REORDER: ${PARTS[r.p]} dropped below the ${S.settings.rop}-unit level (covers ${r.cov}). Order ${r.order}, ${r.x.lead}-day lead time.`});
+  const ns=new Set(now.map(r=>r.p));for(const p of before)if(!ns.has(p))S.log.unshift({t:Date.now(),k:"ok",m:`Cleared: ${PARTS[p]} is back above the ${S.settings.rop}-unit level.`});
+  S.log=S.log.slice(0,80);record(label);save();render()}
+if(!S.hist.length)record("Start");
+
+// ---------- render ----------
+const sl={};for(const k of DK)sl[k]=50;
+function quoteHTML(k){const q=quote(k,sl[k]);return`<div class="del">${fD(q.del)} <span class="note">· ${days(q.del)} days</span></div>${detail(q,k,sl[k],false)}`}
+function moveMark(k){const m=document.querySelector(`#cv-${k} .mk`);if(m){const x=(sl[k]-10)/490*200;m.setAttribute("x1",x);m.setAttribute("x2",x)}}
+function renderQuote(k){$("q-"+k).innerHTML=quoteHTML(k);$("qs-"+k).textContent=sl[k];moveMark(k)}
+
+function renderNew(){const d=$("n-drone").value,q=Math.max(1,+$("n-qty").value||1),due=$("n-due").value,x=quote(d,q,due);
+  const ahead=S.orders.filter(o=>S.settings.shared||o.d===d),aheadMin=ahead.reduce((s,o)=>s+lineMin(o.d,o.q),0);
+  $("n-res").innerHTML=`<div class="verdict">${due?(x.late?`<span style="color:var(--red)">Late: delivers ${fD(x.del)}, ${-x.slack} day${-x.slack===1?"":"s"} after needed</span>`:`On time: delivers ${fD(x.del)}, ${x.slack} day${x.slack===1?"":"s"} to spare`):`Expected delivery ${fD(x.del)}`}</div>
+   <div class="note">${ahead.length} order${ahead.length===1?"":"s"} ahead (${hrs(aheadMin)} of line time) · this order: build ${hrs(q*S.times[d].b)}, flight test ${hrs(q*S.times[d].t)}, pack ${hrs(Math.ceil(q/50)*S.times[d].p)} · line starts ${fDT(x.start)} · ready ${fDT(x.fin)} · +${S.settings.transit} days transit</div>
+   ${detail(x,d,q,true)}`}
+
+function render(){
+  R=run(S.orders);const st=S.settings,A=alertsOf(R.pool),cost=A.reduce((s,r)=>s+r.order*r.x.cost,0);
+  const backlog=R.res.reduce((s,r)=>s+r.mins,0),clear=R.res.length?Math.max(...R.res.map(r=>r.fin)):NOW,late=R.res.filter(r=>r.late).length;
+  $("headline").textContent=A.length?`${A.length} part${A.length>1?"s":""} need reordering · queue clears ${fD(clear)}`:`No reorders needed · queue clears ${fD(clear)}`;
+  $("subline").textContent=`As of ${fDT(NOW)}. Unmanned Industries stock, production queue and delivery quotes.`;
+  $("kpis").innerHTML=`<div><b>${S.orders.length}</b>orders in queue</div><div><b>${S.orders.reduce((s,o)=>s+o.q,0)}</b>drones queued</div><div><b>${hrs(backlog)}</b>line time backlog</div><div><b>${fD(clear)}</b>queue clears</div><div><b style="color:${late?"var(--red)":"inherit"}">${late}</b>orders late</div><div><b style="color:${A.length?"var(--red)":"inherit"}">${A.length}</b>parts to reorder</div>`;
+  $("gauges").innerHTML=DK.map(k=>{const D=DRONES[k],{n,bn}=buildable(R.pool,k),max=Math.max(150,st.base*1.4),cls=n<st.rop?"red":n<st.base?"amb":"ok",col=`var(--${cls==="ok"?"acc":cls})`;
+    const cf=confirmInfo(R,k),aU=buildable(R.al,k).n;
+    return`<div class="g"><div class="nm">${esc(D.name)}</div><div class="n" style="color:${col}">${n}</div><div class="note">can be built from free stock on the shelf</div>
+    <div class="meter"><i class="t3" style="width:${Math.min(100,aU/max*100)}%;background:${col}"></i><i class="t2" style="width:${Math.min(100,cf.n/max*100)}%;background:${col}"></i><i style="width:${Math.min(100,n/max*100)}%;background:${col}"></i><b style="left:${st.rop/max*100}%"></b><span style="left:${st.rop/max*100}%">${st.rop}</span><b style="left:${st.base/max*100}%"></b><span style="left:${st.base/max*100}%">${st.base}</span></div>
+    <div class="tiers"><span><i style="background:${col}"></i><b>${n}</b> on shelf now</span><span><i style="background:${col};opacity:.45"></i><b>${cf.n}</b> confirmed with tracked shipments${cf.n>n&&cf.last?`, all in by ${fD(cf.last)}`:""}</span><span><i style="background:${col};opacity:.18"></i><b>${aU}</b> incl. POs with no tracking yet</span></div>
+    <div><span class="pill p-${cls}">${cls==="red"?"Reorder":cls==="amb"?"Below baseline":"At baseline"}</span></div><div class="bn">Runs out first: ${esc(PARTS[bn])}</div>
+    <div class="quote"><div class="qs"><label for="s-${k}">New order size</label><strong id="qs-${k}">${sl[k]}</strong></div>
+    <input type="range" id="s-${k}" data-k="${k}" min="10" max="500" step="10" value="${sl[k]}"><div id="q-${k}">${quoteHTML(k)}</div>
+    ${(()=>{const c=curveSVG(k);return`<div class="cvw"><div class="qs"><span>Days to deliver vs order size</span><span>${c.mn}–${c.mx} d</span></div><div id="cv-${k}">${c.svg}</div><div class="qs"><span>10</span><span>500</span></div></div>`})()}</div></div>`}).join("");
+  DK.forEach(moveMark);
+  // queue strip
+  const t0=NOW,t1=Math.max(clear,NOW+DAY),pc=t=>(t-t0)/(t1-t0)*100;
+  $("strip").innerHTML=R.res.map(r=>`<div style="left:${pc(r.start)}%;width:${Math.max(.6,pc(r.fin)-pc(r.start))}%;background:${DRONES[r.o.d].c}" title="${esc(DRONES[r.o.d].name)} ×${r.o.q}">${esc(DRONES[r.o.d].name)} ×${r.o.q}</div>`).join("")+`<span class="now" style="left:0"></span>`;
+  $("stripNote").textContent=`Line schedule from now to ${fDT(t1)} (calendar time, nights and weekends included). ${st.shared?"One shared line: orders run in queue order; an order waiting on parts steps aside so the line keeps working.":"Each drone has its own line."}`;
+  $("qbody").innerHTML=R.res.map((r,i)=>`<tr><td>${i+1}</td>
+    <td><select data-qe="d" data-id="${r.o.id}" aria-label="Drone">${DK.map(k=>`<option value="${k}"${k===r.o.d?" selected":""}>${esc(DRONES[k].name)}</option>`).join("")}</select></td>
+    <td class="r"><input type="number" min="1" data-qe="q" data-id="${r.o.id}" value="${r.o.q}" aria-label="Quantity"></td>
+    <td class="nw">${fDT(r.o.rec)}</td>
+    <td>${r.short.length?`<span class="pill p-red" title="${esc(r.short.map(s=>PARTS[s.p]+" −"+s.n).join(", "))}">Waits to ${fD(r.ready)}</span>`:`<span class="pill p-ok">In stock</span>`}</td>
+    <td class="r nw">${hrs(r.mins)}</td><td class="nw">${fDT(r.start)}</td><td class="nw">${fDT(r.fin)}</td><td class="nw"><strong>${fD(r.del)}</strong></td>
+    <td class="nw"><input type="date" data-qe="due" data-id="${r.o.id}" value="${r.o.due}" aria-label="Needed by" style="width:150px">${r.o.due?`<br><span class="pill p-${r.late?"red":"ok"}">${r.late?`Late ${-r.slack}d`:`${r.slack}d spare`}</span>`:""}</td>
+    <td class="nw"><button class="sm" data-qa="up" data-id="${r.o.id}" ${i?"":"disabled"} aria-label="Move up">↑</button> <button class="sm" data-qa="ship" data-id="${r.o.id}" ${r.short.length?"disabled":""}>Shipped</button> <button class="sm" data-qa="del" data-id="${r.o.id}" aria-label="Remove">✕</button></td></tr>`).join("")||`<tr><td colspan="11">Queue is empty. Add an order above.</td></tr>`;
+  renderNew();
+  $("legend").innerHTML=Object.values(DRONES).map(D=>`<span><i style="background:${D.c}"></i>${esc(D.name)}</span>`).join("")+`<span><i style="background:var(--red)"></i>Reorder line</span>`;
+  drawChart();
+  $("po-sum").innerHTML=A.length?`<p><strong>${A.length} suggested POs · ${money(cost)}</strong></p><ul style="padding-left:18px;font-size:14px;margin:0">${A.map(r=>`<li>${esc(PARTS[r.p])}: ${r.order} units (${money(r.order*r.x.cost)}, ${r.x.lead}-day lead)</li>`).join("")}</ul>`:`<p>No suggested orders. Everything covers at least ${st.rop} units.</p>`;
+  $("po-place").disabled=!A.length;$("po-recv").disabled=!S.lots.length;$("po-arr").disabled=!S.lots.some(l=>arrOf(l)<=NOW);
+  const lotsSorted=S.lots.slice().sort((a,b)=>arrOf(a)-arrOf(b));
+  $("po-open").innerHTML=S.lots.length?`<p style="margin:16px 0 4px"><strong>Open PO shipments (${S.lots.length})</strong> · ${S.lots.filter(tracked).length} tracked</p><div class="scroll" style="max-height:340px;overflow-y:auto"><table class="mini" style="min-width:680px"><thead><tr><th>Part</th><th class="r">Qty</th><th>Placed</th><th>Status</th><th>Carrier · tracking</th><th>Arrives</th><th></th></tr></thead><tbody>${lotsSorted.map(l=>{const st2=lotStatus(l);
+    return`<tr><td>${esc(PARTS[l.p])}</td><td class="r">${l.q}</td><td class="nw">${fD(l.t)}</td><td><span class="pill p-${st2.c}">${st2.t}</span></td><td>${l.trk?`${esc(l.car||"—")} · <code>${esc(l.trk)}</code>`:"—"}</td>
+    <td class="nw">${tracked(l)?`<input type="date" data-eta="${l.id}" value="${esc(l.eta)}" aria-label="ETA" style="width:150px">`:`~${fD(estArr(l))} <span class="note">est.</span>`}</td>
+    <td class="nw"><button class="sm" data-track="${l.id}">${l.trk?"Edit":"Add tracking"}</button> <button class="sm" data-rcv="${l.id}">Received</button></td></tr>`}).join("")}</tbody></table></div>`:`<p class="note">No open POs.</p>`;
+  const cur=$("sh-lot").value;$("sh-lot").innerHTML=lotsSorted.map(l=>`<option value="${l.id}">${esc(PARTS[l.p])} · ${l.q} units · placed ${fD(l.t)}${l.trk?` · ${esc(l.car)} ${esc(l.trk)}`:" · no tracking"}</option>`).join("");if(cur&&S.lots.some(l=>l.id===+cur))$("sh-lot").value=cur;fillShip(false);
+  $("exp").value=JSON.stringify(exportState(),null,1);
+  $("feed").innerHTML=S.log.map(e=>`<div class="ev ${e.k}"><time>${new Date(e.t).toLocaleString(undefined,{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"})}</time>${esc(e.m)}</div>`).join("");
+  $("tbody-times").innerHTML=DK.map(k=>`<tr><td>${esc(DRONES[k].name)}</td>${["b","t","p"].map(f=>`<td class="r"><input type="number" min="0" step="0.5" data-tm="${f}" data-k="${k}" value="${S.times[k][f]}" aria-label="${f}"></td>`).join("")}</tr>`).join("");
+  const v=$("f-view").value,fd=$("f-drone").value,q=$("f-q").value.toLowerCase();
+  $("tbody").innerHTML=Object.keys(USE).map(p=>partRow(R.pool,p)).filter(r=>(v!=="alert"||r.alert)&&(v!=="shared"||Object.keys(USE[r.p]).length>1)&&(!fd||USE[r.p][fd])&&(!q||PARTS[r.p].toLowerCase().includes(q)))
+   .sort((a,b)=>(b.alert-a.alert)||(a.cov-b.cov)).map(r=>{const mx=Math.max(150,st.base*1.4),cls=r.alert?"red":r.cov<st.base?"amb":"ok",col=`var(--${cls==="ok"?"acc":cls})`,held=Math.max(0,r.x.on_hand-r.x.defective)-R.pool[r.p];
+    return`<tr><td>${esc(PARTS[r.p])}</td><td>${Object.keys(USE[r.p]).map(d=>esc(DRONES[d].name)).join(", ")}</td>
+    <td class="r"><input type="number" min="0" data-f="on_hand" data-p="${r.p}" value="${r.x.on_hand}" aria-label="On hand"></td><td class="r"><input type="number" min="0" data-f="defective" data-p="${r.p}" value="${r.x.defective}" aria-label="Defective"></td>
+    <td class="r">${held}</td><td class="r">${S.lots.filter(l=>l.p===r.p&&tracked(l)).reduce((a,l)=>a+l.q,0)||"—"}</td><td class="r">${S.lots.filter(l=>l.p===r.p&&!tracked(l)).reduce((a,l)=>a+l.q,0)||"—"}</td><td class="r">${R.pool[r.p]}</td>
+    <td><div class="cov"><i style="width:${Math.min(100,r.cov/mx*100)}%;background:${col}"></i><b style="left:${st.rop/mx*100}%"></b><b style="left:${st.base/mx*100}%"></b></div><span class="note">${r.cov} units</span></td>
+    <td><span class="pill p-${cls}">${cls==="red"?"Reorder":cls==="amb"?"Watch":"OK"}</span></td><td class="r">${r.order||"—"}</td></tr>`}).join("")||`<tr><td colspan="11">No parts match.</td></tr>`;
+  renderCap();$("priceList").innerHTML=Object.keys(USE).map(p=>`<tr><td>${esc(PARTS[p])}</td><td class="r">${money(PRICES[p]??0)}</td></tr>`).join("");$("undo").disabled=!undoStack.length}
+// ---------- inventory capacity (parts only) ----------
+function fulfill(r){let n=r.o.q;for(const[p,per]of Object.entries(DRONES[r.o.d].bom))n=Math.min(n,Math.floor(r.alloc[p]/per));return n}
+let PLAN=[];
+function renderCap(){const thr=S.settings.thr,R2=run(S.orders,true),needBy={};R2.res.forEach(r=>needBy[r.o.id]=r.start);
+  if(document.activeElement!==$("cap-thr"))$("cap-thr").value=thr;
+  const rows=DK.map(k=>{let D=0,C=0,Sin=0,Sbuy=0;for(const r of R.res.filter(r=>r.o.d===k)){D+=r.o.q;const f=fulfill(r);C+=f;if(r.short.some(x=>x.buy>0))Sbuy+=r.o.q-f;else Sin+=r.o.q-f}
+    const F=buildable(R.pool,k).n,TT=buildable(R.tr,k).n,AA=buildable(R.al,k).n;return{k,D,C,Sin,Sbuy,F,T:TT-F,U:AA-TT,st:Sbuy>0?"short":Sin>0?"incoming":F<thr?"thin":"ok"}});
+  const mx=Math.max(1,...rows.map(r=>Math.max(r.D+r.F+r.T+r.U,r.D+thr)))*1.06,w=v=>v/mx*100;
+  const LBL={short:["red","Can't fill: parts not ordered"],incoming:["amb","Fill depends on open POs"],thin:["amb","Below threshold"],ok:["ok","Covered"]};
+  $("capRows").innerHTML=rows.map(r=>{const[c,t]=LBL[r.st],gap=Math.max(0,thr-r.F);
+    return`<div class="caprow"><div><div class="nm">${esc(DRONES[r.k].name)}</div><span class="pill p-${c}">${t}</span></div>
+    <div><div class="capbar" role="img" aria-label="${esc(DRONES[r.k].name)} capacity">${r.C?`<i style="width:${w(r.C)}%;background:var(--ink)" title="Open orders from stock: ${r.C}"></i>`:""}${r.Sin?`<i class="hatch" style="width:${w(r.Sin)}%" title="Waiting on open POs: ${r.Sin}"></i>`:""}${r.Sbuy?`<i style="width:${w(r.Sbuy)}%;background:var(--red)" title="Parts not ordered: ${r.Sbuy}"></i>`:""}${r.F?`<i style="width:${w(r.F)}%;background:var(--acc)" title="Free on shelf: ${r.F}"></i>`:""}${r.T?`<i style="width:${w(r.T)}%;background:var(--acc);opacity:.45" title="Tracked shipments: +${r.T}"></i>`:""}${r.U?`<i style="width:${w(r.U)}%;background:var(--acc);opacity:.18" title="Untracked POs: +${r.U}"></i>`:""}
+      <b style="left:${w(r.D+thr)}%"></b><u style="left:${w(r.D+thr)}%">${r.D+thr}</u></div></div>
+    <div class="st"><strong style="color:var(--ink)">${r.D}</strong> on open orders · <strong style="color:var(--ink)">${r.C}</strong> from stock${r.Sin?` · ${r.Sin} on open POs`:""}${r.Sbuy?` · <span style="color:var(--red)">${r.Sbuy} need parts bought</span>`:""}<br><strong style="color:var(--ink)">${r.F}</strong> free after orders${r.T||r.U?` (${r.F+r.T} with tracked, ${r.F+r.T+r.U} with all POs)`:""}${gap?` · <span style="color:var(--amb)">${gap} short of threshold</span>`:""}</div></div>`}).join("")+
+    `<div class="caprow" style="padding-top:0;border:0"><div></div><div class="capax"><span>0</span><span>${Math.round(mx/2)} units</span><span>${Math.round(mx)}</span></div><div></div></div>`;
+  // purchase plan: shortfalls for open orders (dated to the line), then top-up to threshold
+  const L={};const ln=p=>L[p]=L[p]||{p,buy:0,top:0,po:0,need:Infinity,arr:0,ords:new Set()};
+  for(const r of R.res)for(const x of r.short){const l=ln(x.p);l.buy+=x.buy;l.po+=x.po;l.need=Math.min(l.need,needBy[r.o.id]);if(x.po)l.arr=Math.max(l.arr,x.arr);l.ords.add(`${r.o.q}× ${DRONES[r.o.d].name}`)}
+  const tgt={};for(const r of rows)if(r.F<thr)for(const[p,per]of Object.entries(DRONES[r.k].bom))tgt[p]=(tgt[p]||0)+per*(thr-r.F);
+  for(const[p,t]of Object.entries(tgt)){const extra=Math.max(0,t-(R.al[p]-R.pool[p]));if(extra>0)ln(p).top+=extra}
+  PLAN=Object.values(L).map(l=>{const x=S.inv[l.p],qty=l.buy+l.top,ord=qty?Math.ceil(qty/x.mult)*x.mult:0,land=NOW+x.lead*DAY,hasNeed=l.need<Infinity,
+    orderBy=hasNeed?l.need-x.lead*DAY:null,gapBuy=hasNeed&&l.buy?Math.max(0,land-l.need):0,gapPO=hasNeed&&l.arr?Math.max(0,l.arr-l.need):0,gl=ms=>ms<DAY?`${Math.ceil(ms/36e5)}h`:`${Math.ceil(ms/DAY)}d`;
+    let st,cls;if(gapBuy){st=`Order today; still lands ${gl(gapBuy)} after the line needs it (${fD(l.need)}). Expedite or resequence.`;cls="red"}
+    else if(gapPO){st=`Open PO lands ${fD(l.arr)}, ${gl(gapPO)} after the line needs it (${fD(l.need)}). Expedite.`;cls="red"}
+    else if(l.buy){st=`Order by ${fD(orderBy)} to land before the line needs it (${fD(l.need)}).`;cls="amb"}
+    else if(l.po){st=`Covered by open PO, lands ${fD(l.arr)} before the line needs it.`;cls="ok"}
+    else{st="Top-up only: restores the safety threshold.";cls="ok"}
+    return{...l,ord,cost:ord*x.cost,st,cls,gap:Math.max(gapBuy,gapPO),orderBy}}).sort((a,b)=>(b.gap-a.gap)||((a.orderBy??Infinity)-(b.orderBy??Infinity)));
+  const toBuy=PLAN.filter(l=>l.ord>0),cost=toBuy.reduce((a,l)=>a+l.cost,0),gaps=PLAN.filter(l=>l.gap>0);
+  $("capPlan").innerHTML=`<div class="top"><div><strong>Purchase plan to fill every open order and keep ${thr} units free</strong><div class="note">${gaps.length?`<span style="color:var(--red)">${gaps.length} part${gaps.length>1?"s":""} would leave the line idle</span> — expedite those first.`:PLAN.length?"Every part lands before the line needs it, so the line never sits idle waiting on parts.":"Nothing to buy: stock covers open orders and the threshold."}</div></div>
+    ${toBuy.length?`<button class="pri" id="cap-place">Place ${toBuy.length} PO${toBuy.length>1?"s":""} · ${money(cost)}</button>`:""}</div>
+    ${PLAN.length?`<div class="scroll" style="margin-top:10px"><table class="mini" style="min-width:820px"><thead><tr><th>Part</th><th>For</th><th class="r">Short for orders</th><th class="r">On open POs</th><th class="r">Top-up</th><th class="r">Order qty</th><th class="r">Cost</th><th>Plan</th></tr></thead><tbody>${PLAN.map(l=>`<tr><td>${esc(PARTS[l.p])}</td><td>${esc([...l.ords].join(", ")||"Threshold")}</td><td class="r">${l.buy||"—"}</td><td class="r">${l.po||"—"}</td><td class="r">${l.top||"—"}</td><td class="r"><strong>${l.ord||"—"}</strong></td><td class="r">${l.ord?money(l.cost):"—"}</td><td><span class="pill p-${l.cls}">${l.cls==="red"?"Gap":l.cls==="amb"?"Order":"OK"}</span> ${esc(l.st)}</td></tr>`).join("")}</tbody></table></div>`:""}`;
+  const b=$("cap-place");if(b)b.addEventListener("click",()=>{const P=PLAN.filter(l=>l.ord>0);act(`Placed purchase plan: ${P.length} POs (${money(P.reduce((a,l)=>a+l.cost,0))}) for open orders + ${S.settings.thr}-unit threshold`,()=>{for(const l of P)S.lots.push({id:S.nextLot++,p:l.p,q:l.ord,t:Date.now(),car:"",trk:"",eta:""})})})}
+$("cap-thr").addEventListener("change",e=>{const v=Math.max(0,Math.round(+e.target.value||0));act(`Safety threshold = ${v} units free after open orders`,()=>{S.settings.thr=v})});
+
+function drawChart(){const s=$("chart"),W=s.clientWidth,H=s.clientHeight;if(!W)return;const h=S.hist,pad={l:36,r:12,t:10,b:24},iw=W-pad.l-pad.r,ih=H-pad.t-pad.b;
+  const mx=Math.max(S.settings.base*1.3,...h.flatMap(x=>Object.values(x.v)))||1,X=i=>pad.l+(h.length<2?iw/2:i/(h.length-1)*iw),Y=v=>pad.t+ih-(v/mx)*ih;
+  let o=`<line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(S.settings.rop)}" y2="${Y(S.settings.rop)}" stroke="var(--red)" stroke-dasharray="5 4"/><text x="${pad.l-6}" y="${Y(S.settings.rop)+4}" text-anchor="end" font-size="11" fill="var(--red)">${S.settings.rop}</text>
+   <line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(S.settings.base)}" y2="${Y(S.settings.base)}" stroke="var(--mut)" stroke-dasharray="2 4"/><text x="${pad.l-6}" y="${Y(S.settings.base)+4}" text-anchor="end" font-size="11" fill="var(--mut)">${S.settings.base}</text>
+   <text x="${pad.l-6}" y="${Y(0)+4}" text-anchor="end" font-size="11" fill="var(--mut)">0</text><line x1="${pad.l}" x2="${W-pad.r}" y1="${Y(0)}" y2="${Y(0)}" stroke="var(--line)"/>`;
+  for(const[k,D]of Object.entries(DRONES)){o+=`<polyline fill="none" stroke="${D.c}" stroke-width="2.5" stroke-linejoin="round" points="${h.map((x,i)=>X(i)+","+Y(x.v[k])).join(" ")}"/>`+h.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.v[k])}" r="3.5" fill="${D.c}"><title>${esc(x.label)} — ${esc(D.name)}: ${x.v[k]}</title></circle>`).join("")}
+  if(W>520)o+=`<text x="${W-pad.r}" y="${H-6}" font-size="11" text-anchor="end" fill="var(--mut)">${h.length} steps · latest: ${esc((h.at(-1)?.label||"").slice(0,48))}</text>`;
+  s.innerHTML=o}
+const ro=new ResizeObserver(drawChart);ro.observe($("fig"));
+
+// ---------- controls ----------
+const opts=DK.map(k=>`<option value="${k}">${esc(DRONES[k].name)}</option>`).join("");
+$("n-drone").innerHTML=opts;$("n-drone").value="UI_T100";$("f-drone").innerHTML+=opts;
+$("d-part").innerHTML=Object.keys(USE).map(p=>`<option value="${p}">${esc(PARTS[p])}</option>`).join("");
+for(const id of["n-drone","n-qty","n-due"])$(id).addEventListener("input",renderNew);
+$("n-add").addEventListener("click",()=>{const d=$("n-drone").value,q=Math.max(1,+$("n-qty").value||1),due=$("n-due").value;
+  act(`New order: ${q} × ${DRONES[d].name}${due?` needed by ${fD(endOfDay(due))}`:""}`,()=>{S.orders.push({id:S.nextId++,d,q,rec:Date.now(),due})})});
+$("gauges").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;sl[k]=+e.target.value;renderQuote(k)});
+const byId=id=>S.orders.findIndex(o=>o.id===+id);
+$("qbody").addEventListener("click",e=>{const b=e.target.closest("button[data-qa]");if(!b)return;const i=byId(b.dataset.id),o=S.orders[i];if(!o)return;
+  if(b.dataset.qa==="up")act(`Moved ${o.q} × ${DRONES[o.d].name} up the queue`,()=>{[S.orders[i-1],S.orders[i]]=[S.orders[i],S.orders[i-1]]});
+  else if(b.dataset.qa==="del")act(`Removed order ${o.q} × ${DRONES[o.d].name}`,()=>{S.orders.splice(i,1)});
+  else{const alloc=R.res[i].alloc;act(`Built & shipped ${o.q} × ${DRONES[o.d].name}`,()=>{for(const[p,n]of Object.entries(alloc))S.inv[p].on_hand-=n;S.orders.splice(i,1)})}});
+$("qbody").addEventListener("change",e=>{const t=e.target,f=t.dataset.qe;if(!f)return;const o=S.orders[byId(t.dataset.id)];if(!o)return;
+  const v=f==="q"?Math.max(1,Math.round(+t.value||1)):t.value;act(`Edited order #${byId(t.dataset.id)+1}: ${f==="q"?"quantity":f==="d"?"drone":"needed-by"} → ${f==="d"?DRONES[v].name:f==="due"?(v?fD(endOfDay(v)):"none"):v}`,()=>{o[f]=v})});
+$("d-go").addEventListener("click",()=>{const p=$("d-part").value,n=Math.max(1,+$("d-qty").value||1);act(`Logged ${n} defective ${PARTS[p]}`,()=>{S.inv[p].defective+=n})});
+$("d-scrap").addEventListener("click",()=>{const t=Object.values(S.inv).reduce((a,x)=>a+x.defective,0);act(`Scrapped ${t} defective parts`,()=>{for(const x of Object.values(S.inv)){x.on_hand-=x.defective;x.defective=0}})});
+$("po-place").addEventListener("click",()=>{const A=alertsOf(R.pool);act(`Placed ${A.length} POs (${money(A.reduce((s,r)=>s+r.order*r.x.cost,0))})`,()=>{for(const r of A)S.lots.push({id:S.nextLot++,p:r.p,q:r.order,t:Date.now(),car:"",trk:"",eta:""})})});
+$("po-arr").addEventListener("click",()=>{const due=S.lots.filter(l=>arrOf(l)<=NOW);act(`Received ${due.length} shipment${due.length===1?"":"s"} due by now`,()=>{for(const l of due)S.inv[l.p].on_hand+=l.q;S.lots=S.lots.filter(l=>!due.includes(l))})});
+// ---------- shipments ----------
+function fillShip(force){const l=S.lots.find(x=>x.id===+$("sh-lot").value);if(!l){$("sh-hint").textContent="";return}
+  if(force||!$("sh-qty").value){$("sh-qty").value=l.q;$("sh-car").value=l.car;$("sh-trk").value=l.trk;$("sh-eta").value=l.eta||ymd(estArr(l))}
+  $("sh-hint").textContent=`PO estimate ${fD(estArr(l))}. A smaller quantity splits the PO into a separate shipment.`}
+$("sh-lot").addEventListener("change",()=>fillShip(true));
+function applyShip(l,q,car,trk,eta){q=Math.max(1,Math.min(l.q,Math.round(q)));if(q<l.q){l.q-=q;S.lots.push({id:S.nextLot++,p:l.p,q,t:l.t,car,trk,eta})}else Object.assign(l,{car,trk,eta});return q}
+$("sh-go").addEventListener("click",()=>{const l=S.lots.find(x=>x.id===+$("sh-lot").value);if(!l)return;const trk=$("sh-trk").value.trim(),car=$("sh-car").value.trim(),eta=$("sh-eta").value,q=+$("sh-qty").value||l.q;
+  if(trk&&!eta){$("sh-hint").textContent="Add an ETA so the tracked shipment can be scheduled.";return}
+  act(trk?`Shipment tracked: ${Math.min(q,l.q)} × ${PARTS[l.p]} via ${car||"carrier"} ${trk}, ETA ${fD(etaT(eta))}`:`Cleared tracking on ${PARTS[l.p]} PO`,()=>{const L=S.lots.find(x=>x.id===l.id);applyShip(L,q,car,trk,trk?eta:"")});$("sh-qty").value="";fillShip(true)});
+$("po-open").addEventListener("click",e=>{const b=e.target.closest("button");if(!b)return;
+  if(b.dataset.track){$("sh-lot").value=b.dataset.track;fillShip(true);$("sh-trk").focus()}
+  if(b.dataset.rcv){const l=S.lots.find(x=>x.id===+b.dataset.rcv);if(l)act(`Received ${l.q} × ${PARTS[l.p]}${l.trk?` (${l.car} ${l.trk})`:""}`,()=>{S.inv[l.p].on_hand+=l.q;S.lots=S.lots.filter(x=>x.id!==l.id)})}});
+$("po-open").addEventListener("change",e=>{const id=e.target.dataset.eta;if(!id)return;const l=S.lots.find(x=>x.id===+id);if(!l||!e.target.value)return;
+  act(`ETA changed: ${PARTS[l.p]} (${l.car} ${l.trk}) now ${fD(etaT(e.target.value))}`,()=>{S.lots.find(x=>x.id===+id).eta=e.target.value})});
+$("sh-csv-go").addEventListener("click",()=>{const rows=$("sh-csv").value.trim().split(/\r?\n/).map(r=>r.split(",").map(x=>x.trim())).filter(r=>r.length>=5&&r[0]&&r[0].toLowerCase()!=="part_id");
+  let ok=0,bad=[];act("Loaded shipment notices",()=>{for(const[p,q,car,trk,eta]of rows){if(!/^\d{4}-\d{2}-\d{2}$/.test(eta)||!trk){bad.push(p);continue}let left=+q||0;
+    for(const l of S.lots.filter(l=>l.p===p&&!l.trk).sort((a,b)=>a.t-b.t)){if(left<=0)break;left-=applyShip(l,left,car,trk,eta)}if(left<(+q||0))ok++;else bad.push(p)}});
+  $("sh-msg").textContent=`${ok} notice${ok===1?"":"s"} applied${bad.length?`; not matched: ${bad.join(", ")}`:""}.`});
+// ---------- export / import ----------
+function exportState(){const iso=t=>new Date(t).toISOString();
+  return{format:"jarvis-control-room/1",exported_at:iso(Date.now()),settings:{baseline_units:S.settings.base,reorder_point_units:S.settings.rop,transit_days:S.settings.transit,line_hours_per_day:S.settings.hpd,shift_start_hour:S.settings.start,shared_line:S.settings.shared,supplier_lead_time_days:S.settings.lead,work_days:[0,1,2,3,4]},
+    production_minutes:Object.fromEntries(DK.map(k=>[k,{build_per_unit:S.times[k].b,flight_test_per_unit:S.times[k].t,pack_per_50:S.times[k].p}])),
+    inventory:Object.fromEntries(Object.entries(S.inv).map(([p,x])=>[p,{on_hand:x.on_hand,defective:x.defective,lead_time_days:x.lead,unit_cost:x.cost,order_multiple:x.mult}])),
+    purchase_orders:S.lots.map(l=>({id:l.id,part_id:l.p,qty:l.q,placed:iso(l.t),carrier:l.car,tracking:l.trk,eta:l.eta,status:lotStatus(l).t,expected_arrival:iso(arrOf(l)),arrival_basis:tracked(l)?"tracked":"lead_time_estimate"})),
+    orders:S.orders.map(o=>({id:o.id,drone:o.d,qty:o.q,received:iso(o.rec),needed_by:o.due||null})),
+    snapshot:{as_of:iso(NOW),drones:Object.fromEntries(DK.map(k=>{const c=confirmInfo(R,k);return[k,{on_shelf:buildable(R.pool,k).n,confirmed_with_tracking:c.n,confirmed_all_in_by:c.last?iso(c.last):null,including_untracked_pos:buildable(R.al,k).n}]})),
+      queue:R.res.map(r=>({id:r.o.id,drone:r.o.d,qty:r.o.q,line_minutes:r.mins,start:iso(r.start),ready_to_ship:iso(r.fin),delivery:iso(r.del),late:r.late,parts_basis:r.short.some(x=>x.est)?"estimate":"tracked_or_in_stock"})),
+      reorder_alerts:alertsOf(R.pool).sort((x,y)=>x.cov-y.cov).map(a=>({part_id:a.p,covers_units:a.cov,suggested_order_qty:a.order}))}}}
+function importState(j){const inv={};for(const[p,x]of Object.entries(j.inventory||{}))if(S.inv[p])inv[p]={on_hand:+x.on_hand||0,defective:+x.defective||0,on_order:0,lead:S.settings.lead,cost:PRICES[p]??0,mult:Math.max(1,+x.order_multiple||1)};
+  const st=j.settings||{},times={};for(const k of DK){const m=(j.production_minutes||{})[k]||{};times[k]={b:+m.build_per_unit||S.times[k].b,t:+m.flight_test_per_unit||S.times[k].t,p:+m.pack_per_50||S.times[k].p}}
+  S.inv={...S.inv,...inv};S.times=times;Object.assign(S.settings,{base:st.baseline_units??S.settings.base,rop:st.reorder_point_units??S.settings.rop,transit:st.transit_days??S.settings.transit,hpd:st.line_hours_per_day??S.settings.hpd,start:st.shift_start_hour??S.settings.start,shared:st.shared_line??S.settings.shared,lead:st.supplier_lead_time_days??S.settings.lead});
+  S.lots=(j.purchase_orders||[]).filter(l=>S.inv[l.part_id]).map((l,i)=>({id:l.id||i+1,p:l.part_id,q:+l.qty||0,t:Date.parse(l.placed)||NOW,car:l.carrier||"",trk:l.tracking||"",eta:l.eta||""}));S.nextLot=1+Math.max(0,...S.lots.map(l=>l.id));
+  S.orders=(j.orders||[]).filter(o=>DRONES[o.drone]).map((o,i)=>({id:o.id||i+1,d:o.drone,q:+o.qty||1,rec:Date.parse(o.received)||NOW,due:o.needed_by||""}));S.nextId=1+Math.max(0,...S.orders.map(o=>o.id));normalize()}
+$("exp-copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText($("exp").value);$("exp-msg").textContent="Copied."}catch(e){$("exp").removeAttribute("readonly");$("exp").select();$("exp-msg").textContent="Select-all is on; press Ctrl/Cmd+C."}});
+$("exp-load").addEventListener("click",()=>{$("exp").removeAttribute("readonly");let j;try{j=JSON.parse($("exp").value)}catch(e){$("exp-msg").textContent="That isn't valid JSON. Paste an exported record, then click again.";return}
+  act("Loaded control-room state from JSON",()=>importState(j));$("exp").setAttribute("readonly","");$("exp-msg").textContent="Loaded."});
+$("po-recv").addEventListener("click",()=>act("Received all open POs",()=>{for(const l of S.lots)S.inv[l.p].on_hand+=l.q;S.lots=[]}));
+$("tbody").addEventListener("change",e=>{const t=e.target;if(!t.dataset.p)return;const v=Math.max(0,Math.round(+t.value||0));act(`Set ${t.dataset.f.replace("_"," ")} of ${PARTS[t.dataset.p]} to ${v}`,()=>{S.inv[t.dataset.p][t.dataset.f]=v})});
+$("tbody-times").addEventListener("change",e=>{const t=e.target;if(!t.dataset.tm)return;const v=Math.max(0,+t.value||0),nm={b:"build",t:"flight test",p:"pack"}[t.dataset.tm];act(`${DRONES[t.dataset.k].name} ${nm} time → ${v} min`,()=>{S.times[t.dataset.k][t.dataset.tm]=v})});
+for(const id of["f-view","f-drone","f-q"])$(id).addEventListener("input",render);
+document.querySelectorAll("[role=tab]").forEach(b=>b.addEventListener("click",()=>{document.querySelectorAll("[role=tab]").forEach(x=>{x.setAttribute("aria-selected",x===b);$("t-"+x.dataset.t).hidden=x!==b})}));
+const SET=[["s-lead","lead","supplier lead time (days)"],["s-hpd","hpd","line hours/day"],["s-start","start","shift start hour"],["s-transit","transit","transit days"],["s-base","base","baseline"],["s-rop","rop","reorder point"]];
+for(const[id,k]of SET)$(id).value=S.settings[k];$("s-shared").checked=S.settings.shared;
+for(const[id,k,nm]of SET)$(id).addEventListener("change",e=>{let v=Math.max(0,+e.target.value||0);if(k==="hpd")v=Math.min(24,Math.max(1,v));if(k==="start")v=Math.min(23,v);
+  if(k==="hpd"||k==="start")v=Math.min(v,k==="hpd"?24-S.settings.start:24-S.settings.hpd);e.target.value=v;act(`Setting: ${nm} = ${v}`,()=>{S.settings[k]=v;normalize()})});
+$("s-shared").addEventListener("change",e=>act(e.target.checked?"Setting: one shared production line":"Setting: separate line per drone",()=>{S.settings.shared=e.target.checked}));
+$("recalc").addEventListener("click",()=>{NOW=Date.now();render()});
+$("undo").addEventListener("click",()=>{if(!undoStack.length)return;S=JSON.parse(undoStack.pop());save();render()});
+$("reset").addEventListener("click",()=>{snap();NOW=Date.now();S=fresh();normalize();record("Reset");save();for(const[id,k]of SET)$(id).value=S.settings[k];$("s-shared").checked=true;render()});
+$("csv-go").addEventListener("click",()=>{const rows=$("csv").value.trim().split(/\r?\n/).map(l=>l.split(","));if(rows.length<2){$("csv-msg").textContent="Nothing to load.";return}
+  const h=rows[0].map(x=>x.trim().toLowerCase()),ix=k=>h.indexOf(k);if(ix("part_id")<0){$("csv-msg").textContent="Missing part_id column.";return}
+  let n=0;act("Loaded inventory from CSV",()=>{for(const r of rows.slice(1)){const p=(r[ix("part_id")]||"").trim();if(!S.inv[p])continue;n++;const g=(k,f)=>ix(k)>=0&&r[ix(k)]!==undefined&&r[ix(k)].trim()!==""?+r[ix(k)]:f,x=S.inv[p];
+   x.on_hand=g("on_hand",x.on_hand);x.defective=g("defective",x.defective);const oo=g("on_order",x.on_order);if(oo!==x.on_order){S.lots=S.lots.filter(l=>l.p!==p||l.trk);const tq=S.lots.filter(l=>l.p===p).reduce((a,l)=>a+l.q,0);if(oo>tq)S.lots.push({id:S.nextLot++,p,q:oo-tq,t:NOW,car:"",trk:"",eta:""})}x.mult=Math.max(1,g("order_multiple",x.mult))}});
+  $("csv-msg").textContent=`Updated ${n} parts.`});
+render();
+setInterval(()=>{NOW=Date.now();if(!document.activeElement||!document.activeElement.closest("#qbody,#tbody,#tbody-times"))render()},60000);
+}
+</script><script>document.addEventListener("click",e=>{const a=e.target.closest("[data-go]");if(!a)return;e.preventDefault();try{parent.postMessage({jarvisGo:a.dataset.go},"*")}catch(_){}})</script></body></html>
