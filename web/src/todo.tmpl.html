@@ -94,11 +94,11 @@ details summary{cursor:pointer;min-height:32px}
     <div><label class="chk"><input type="checkbox" id="i-pro"> Pro-rate partial batches (a batch of 10 takes 10/25 of the time)</label></div>
   </div>
   <p class="note">Work days are Monday to Friday; change any single day's hours on its card for overtime, a short day or a weekend shift. Ticking a task records the work as done on the "Plan from" day and re-plans everything after it.</p>
-  <details style="margin-top:12px"><summary>Load from the control room (paste "Export to Jarvis" JSON)</summary>
+  <details style="margin-top:12px"><summary>Load from inventory analysis (paste "Export to Jarvis" JSON)</summary>
     <p class="note">Takes stock counts, PO shipments, orders (needed-by becomes ship-by), build minutes, the reorder point and the supplier lead time. Flashing and flight-test times stay as set here.</p>
     <textarea id="imp"></textarea><div style="margin-top:8px"><button class="pri" id="imp-go">Load</button> <span class="note" id="imp-msg"></span></div>
   </details>
-  <p class="note" style="margin-top:14px">Sample inventory and 3 hypothetical orders: 5 Marauder 10", 20 Marauder 7", 30 UI T100. <a href="#control-room" data-go="control-room">Open the control room</a></p>
+  <p class="note" style="margin-top:14px">Sample inventory and 3 hypothetical orders: 5 Marauder 10", 20 Marauder 7", 30 UI T100. <a href="#inventory-analysis" data-go="inventory-analysis">Open inventory analysis</a></p>
 </div></section>
 
 <script>

@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Jarvis Inventory Control</title>
+<title>Jarvis Inventory Analysis</title>
 <link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Spectral:wght@500;600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 /* VOICE: calm control-room instrument; facts first, alerts unmistakable.
@@ -30,6 +30,27 @@ label{font-size:13px;color:var(--mut);display:block}
 .kpis{display:flex;flex-wrap:wrap;gap:28px;margin-top:16px}.kpis div{font-size:13px;color:var(--mut)}.kpis b{display:block;font-family:Spectral,serif;font-size:26px;color:var(--ink);font-weight:600;line-height:1.1;white-space:nowrap}
 .gauges{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
 .g{background:var(--panel);border-radius:12px;padding:16px;display:flex;flex-direction:column}
+.dlist{display:flex;flex-direction:column;gap:10px;margin-top:14px}
+details.dr{border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+details.dr>summary{list-style:none;display:grid;grid-template-columns:12px minmax(0,150px) 110px minmax(0,1fr) auto 18px;gap:14px;align-items:center;padding:12px 16px;cursor:pointer;min-height:58px}
+details.dr>summary::-webkit-details-marker{display:none}
+details.dr>summary:focus-visible{outline:3px solid var(--acc);outline-offset:2px;border-radius:12px}
+.drs .key{width:12px;height:12px;border-radius:3px;display:block}.drs .nm2{font-weight:600}.drs .drm{font-size:14px;color:var(--mut)}.drs .drq{font-size:14px;white-space:nowrap}.drs .drq b{font-family:Spectral,serif;font-size:18px}
+.chev{width:10px;height:10px;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(-45deg);transition:transform .2s}details[open] .chev{transform:rotate(45deg)}
+details.dr .g{background:transparent;padding:4px 16px 18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}
+details.dr .gr .quote{margin-top:0;padding-top:0;border-top:0}
+.segctl{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:10px;align-items:end;margin-top:6px}
+.cmp{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:6px}
+.cmpc{border:1px solid var(--line);border-radius:12px;padding:14px 16px}.cmpc.sel{border-color:var(--acc);border-width:2px;padding:13px 15px}
+.cmpc .lbl{font-size:13px;color:var(--mut);font-weight:600}.cmpc .big{font-family:Spectral,serif;font-size:30px;line-height:1.1;margin:4px 0 8px}
+.kv{display:flex;justify-content:space-between;gap:10px;font-size:14px;padding:4px 0;border-top:1px solid var(--line)}.kv span:last-child{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.verdict2{font-family:Spectral,serif;font-size:22px;line-height:1.2;margin:16px 0 4px}
+.lane{margin-top:10px}.lane .ln{font-size:13px;color:var(--mut);margin-bottom:3px}
+.lane .strip{height:30px}.lane .strip div{padding:7px 6px;font-size:11px}.lane .strip .arr{position:absolute;top:0;bottom:0;width:2px;background:var(--red);padding:0;border:0}
+.cash{display:grid;grid-template-columns:110px minmax(0,1fr) 90px;gap:8px;align-items:center;font-size:13px;margin:4px 0}.cash .bars{display:grid;gap:3px}.cash .bars i{display:block;height:9px;border-radius:3px}
+@media(max-width:900px){.segctl{grid-template-columns:repeat(2,minmax(0,1fr))}.segctl .btns{grid-column:1/-1}details.dr .g{grid-template-columns:minmax(0,1fr)}
+  details.dr>summary{grid-template-columns:12px minmax(0,1fr) auto 18px}details.dr>summary .drm{grid-column:2/-1;grid-row:2}details.dr>summary .drq{grid-column:2/4;grid-row:3}}
+@media(max-width:600px){.cmp{grid-template-columns:minmax(0,1fr)}.cash{grid-template-columns:80px minmax(0,1fr) 76px}}
 .g .n{font-family:Spectral,serif;font-size:clamp(40px,5vw,56px);line-height:1;font-variant-numeric:tabular-nums}
 .g .nm{font-weight:600}.g .bn{font-size:13px;color:var(--mut);margin-top:6px}
 .meter{position:relative;height:14px;border-radius:7px;background:var(--line);margin:14px 0 18px}
@@ -92,15 +113,35 @@ details{margin-top:18px}textarea{width:100%;min-height:140px;font:13px/1.4 ui-mo
 @media(prefers-reduced-motion:reduce){.meter i{transition:none}}
 </style></head><body>
 <header class="band" style="padding-bottom:0"><div class="wrap top">
-  <div><h1 id="headline">Jarvis inventory control room</h1>
+  <div><h1 id="headline">Inventory analysis</h1>
   <p class="sub" id="subline">Unmanned Industries — stock, production queue and delivery quotes, updated live.</p></div>
   <div class="btns"><a href="#to-do" data-go="to-do" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--line);color:var(--acc);text-decoration:none">Production to-do</a><button id="recalc">Recalculate from now</button><button id="undo">Undo</button><button id="reset" class="warn">Reset sample</button></div>
 </div></header>
 
 <section class="band"><div class="wrap">
   <div class="kpis" id="kpis"></div>
-  <div class="gauges" id="gauges"></div>
+  <h2 style="margin:26px 0 4px">Drone status</h2>
+  <p class="note" style="margin:0">Open a drone for its stock gauge, order-size slider and delivery curve.</p>
+  <div class="dlist" id="gauges"></div>
   <p class="note">Sample inventory, orders and production times. Each slider quotes a new order placed now: it waits behind the queue, then for any parts that are short (open PO shipments first, at their tracked ETA or, with no tracking yet, the lead-time estimate; then new purchases), then build, test, pack and transit. The curve shows how delivery jumps as order size outruns stock. Change times under Settings; paste real stock at the bottom.</p>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Restock and segmented ordering</h2>
+  <p class="note" style="margin-top:0;max-width:900px">What-if for buying parts for a new order. <strong>Bulk</strong> buys every missing part today. <strong>Segmented</strong> splits the purchase into several POs spaced out over time, so the spend is spread across months. Every PO still takes the same supplier lead time, so the question is whether the line would sit waiting for a later segment, or whether manufacturing time sets the delivery date anyway.</p>
+  <div class="tabs" id="segTabs" role="tablist"></div>
+  <div class="segctl">
+    <div><label for="sg-q">New order size (drones)</label><input id="sg-q" type="number" min="1" max="2000"></div>
+    <div><label for="sg-n">Split purchase into</label><select id="sg-n"><option value="1">1 PO (bulk)</option><option value="2">2 segments</option><option value="3">3 segments</option><option value="4">4 segments</option><option value="5">5 segments</option><option value="6">6 segments</option></select></div>
+    <div><label for="sg-sp">Days between POs</label><input id="sg-sp" type="number" min="1" max="120"></div>
+    <div><label for="sg-b">Monthly parts budget ($, optional)</label><input id="sg-b" type="number" min="0" step="100" placeholder="none"></div>
+    <div class="btns" style="align-self:end"><button id="sg-pace">Match line pace</button><button id="sg-fit">Fit to budget</button></div>
+  </div>
+  <p class="note" id="sg-msg" style="min-height:18px"></p>
+  <div id="segRes"></div>
+  <h3 style="font-family:Spectral,serif;font-size:20px;margin:22px 0 6px">Parts that need restocking for this drone</h3>
+  <label class="chk" style="min-height:32px"><input type="checkbox" id="sg-all"> Show every part in the BOM</label>
+  <div class="scroll" id="segParts"></div>
 </div></section>
 
 <section class="band" style="padding-top:0"><div class="wrap">
@@ -261,7 +302,7 @@ function fresh(){const inv={};for(const[p,oh,df,lt,uc,om]of SAMPLE)inv[p]={on_ha
 let S,undoStack=[];
 try{S=JSON.parse(localStorage.getItem("jarvis-cr4"))}catch(e){}
 if(!S||!S.inv||!S.times)S=fresh();
-function normalize(){if(S.settings.thr==null)S.settings.thr=50;if(S.settings.lead==null)S.settings.lead=LEAD_DAYS_DEFAULT;
+function normalize(){if(!S.seg)S.seg={k:"UI_T100",n:3,sp:14,budget:0};if(S.settings.thr==null)S.settings.thr=50;if(S.settings.lead==null)S.settings.lead=LEAD_DAYS_DEFAULT;
   for(const[p,x]of Object.entries(S.inv)){x.lead=S.settings.lead;x.cost=PRICES[p]??0}if(!S.lots)S.lots=[];if(!S.nextLot)S.nextLot=1+Math.max(0,...S.lots.map(l=>l.id||0));for(const l of S.lots){if(!l.id)l.id=S.nextLot++;l.trk=l.trk||"";l.car=l.car||"";l.eta=l.eta||""}syncOO()}
 normalize();
 const save=()=>{try{localStorage.setItem("jarvis-cr4",JSON.stringify(S))}catch(e){}};
@@ -340,7 +381,16 @@ if(!S.hist.length)record("Start");
 const sl={};for(const k of DK)sl[k]=50;
 function quoteHTML(k){const q=quote(k,sl[k]);return`<div class="del">${fD(q.del)} <span class="note">· ${days(q.del)} days</span></div>${detail(q,k,sl[k],false)}`}
 function moveMark(k){const m=document.querySelector(`#cv-${k} .mk`);if(m){const x=(sl[k]-10)/490*200;m.setAttribute("x1",x);m.setAttribute("x2",x)}}
-function renderQuote(k){$("q-"+k).innerHTML=quoteHTML(k);$("qs-"+k).textContent=sl[k];moveMark(k)}
+function renderQuote(k){$("q-"+k).innerHTML=quoteHTML(k);$("qs-"+k).textContent=sl[k];$("dq-"+k).innerHTML=dqHTML(k);moveMark(k);if(k===S.seg.k)renderSeg()}
+const OPEN=new Set();
+function dqHTML(k){const q=quote(k,sl[k]);return`${sl[k]} units → <b>${fD(q.del)}</b>`}
+function droneStatus(k){const rs=R.res.filter(r=>r.o.d===k),F=buildable(R.pool,k).n,bom=DRONES[k].bom,al=alertsOf(R.pool).filter(a=>bom[a.p]);
+  if(rs.some(r=>r.short.some(x=>x.buy>0)))return{c:"red",t:"Shortage",why:"open orders need parts that aren't on order"};
+  if(F===0)return{c:"red",t:"Shortage",why:"no free stock left after open orders"};
+  if(rs.some(r=>r.short.length))return{c:"amb",t:"Buy soon",why:"open orders are waiting on incoming POs"};
+  if(al.length)return{c:"amb",t:"Buy soon",why:`${al.length} part${al.length>1?"s":""} below the reorder point`};
+  if(F<S.settings.thr)return{c:"amb",t:"Buy soon",why:`${F} free after open orders, under the ${S.settings.thr}-unit threshold`};
+  return{c:"ok",t:"OK",why:"stock covers open orders and the threshold"}}
 
 function renderNew(){const d=$("n-drone").value,q=Math.max(1,+$("n-qty").value||1),due=$("n-due").value,x=quote(d,q,due);
   const ahead=S.orders.filter(o=>S.settings.shared||o.d===d),aheadMin=ahead.reduce((s,o)=>s+lineMin(o.d,o.q),0);
@@ -355,14 +405,15 @@ function render(){
   $("subline").textContent=`As of ${fDT(NOW)}. Unmanned Industries stock, production queue and delivery quotes.`;
   $("kpis").innerHTML=`<div><b>${S.orders.length}</b>orders in queue</div><div><b>${S.orders.reduce((s,o)=>s+o.q,0)}</b>drones queued</div><div><b>${hrs(backlog)}</b>line time backlog</div><div><b>${fD(clear)}</b>queue clears</div><div><b style="color:${late?"var(--red)":"inherit"}">${late}</b>orders late</div><div><b style="color:${A.length?"var(--red)":"inherit"}">${A.length}</b>parts to reorder</div>`;
   $("gauges").innerHTML=DK.map(k=>{const D=DRONES[k],{n,bn}=buildable(R.pool,k),max=Math.max(150,st.base*1.4),cls=n<st.rop?"red":n<st.base?"amb":"ok",col=`var(--${cls==="ok"?"acc":cls})`;
-    const cf=confirmInfo(R,k),aU=buildable(R.al,k).n;
-    return`<div class="g"><div class="nm">${esc(D.name)}</div><div class="n" style="color:${col}">${n}</div><div class="note">can be built from free stock on the shelf</div>
+    const cf=confirmInfo(R,k),aU=buildable(R.al,k).n,ds=droneStatus(k);
+    return`<details class="dr" data-k="${k}"${OPEN.has(k)?" open":""}><summary class="drs"><span class="key" style="background:${D.c}"></span><span class="nm2">${esc(D.name)}</span><span><span class="pill p-${ds.c}">${ds.t}</span></span><span class="drm"><strong style="color:var(--ink)">${n}</strong> on shelf · ${esc(ds.why)}</span><span class="drq" id="dq-${k}">${dqHTML(k)}</span><span class="chev" aria-hidden="true"></span></summary>
+    <div class="g"><div class="gl"><div class="n" style="color:${col}">${n}</div><div class="note">can be built from free stock on the shelf</div>
     <div class="meter"><i class="t3" style="width:${Math.min(100,aU/max*100)}%;background:${col}"></i><i class="t2" style="width:${Math.min(100,cf.n/max*100)}%;background:${col}"></i><i style="width:${Math.min(100,n/max*100)}%;background:${col}"></i><b style="left:${st.rop/max*100}%"></b><span style="left:${st.rop/max*100}%">${st.rop}</span><b style="left:${st.base/max*100}%"></b><span style="left:${st.base/max*100}%">${st.base}</span></div>
     <div class="tiers"><span><i style="background:${col}"></i><b>${n}</b> on shelf now</span><span><i style="background:${col};opacity:.45"></i><b>${cf.n}</b> confirmed with tracked shipments${cf.n>n&&cf.last?`, all in by ${fD(cf.last)}`:""}</span><span><i style="background:${col};opacity:.18"></i><b>${aU}</b> incl. POs with no tracking yet</span></div>
-    <div><span class="pill p-${cls}">${cls==="red"?"Reorder":cls==="amb"?"Below baseline":"At baseline"}</span></div><div class="bn">Runs out first: ${esc(PARTS[bn])}</div>
-    <div class="quote"><div class="qs"><label for="s-${k}">New order size</label><strong id="qs-${k}">${sl[k]}</strong></div>
+    <div><span class="pill p-${cls}">${cls==="red"?"Reorder":cls==="amb"?"Below baseline":"At baseline"}</span></div><div class="bn">Runs out first: ${esc(PARTS[bn])}</div></div>
+    <div class="gr"><div class="quote"><div class="qs"><label for="s-${k}">New order size</label><strong id="qs-${k}">${sl[k]}</strong></div>
     <input type="range" id="s-${k}" data-k="${k}" min="10" max="500" step="10" value="${sl[k]}"><div id="q-${k}">${quoteHTML(k)}</div>
-    ${(()=>{const c=curveSVG(k);return`<div class="cvw"><div class="qs"><span>Days to deliver vs order size</span><span>${c.mn}–${c.mx} d</span></div><div id="cv-${k}">${c.svg}</div><div class="qs"><span>10</span><span>500</span></div></div>`})()}</div></div>`}).join("");
+    ${(()=>{const c=curveSVG(k);return`<div class="cvw"><div class="qs"><span>Days to deliver vs order size</span><span>${c.mn}–${c.mx} d</span></div><div id="cv-${k}">${c.svg}</div><div class="qs"><span>10</span><span>500</span></div></div>`})()}</div></div></div></details>`}).join("");
   DK.forEach(moveMark);
   // queue strip
   const t0=NOW,t1=Math.max(clear,NOW+DAY),pc=t=>(t-t0)/(t1-t0)*100;
@@ -398,7 +449,68 @@ function render(){
     <td class="r">${held}</td><td class="r">${S.lots.filter(l=>l.p===r.p&&tracked(l)).reduce((a,l)=>a+l.q,0)||"—"}</td><td class="r">${S.lots.filter(l=>l.p===r.p&&!tracked(l)).reduce((a,l)=>a+l.q,0)||"—"}</td><td class="r">${R.pool[r.p]}</td>
     <td><div class="cov"><i style="width:${Math.min(100,r.cov/mx*100)}%;background:${col}"></i><b style="left:${st.rop/mx*100}%"></b><b style="left:${st.base/mx*100}%"></b></div><span class="note">${r.cov} units</span></td>
     <td><span class="pill p-${cls}">${cls==="red"?"Reorder":cls==="amb"?"Watch":"OK"}</span></td><td class="r">${r.order||"—"}</td></tr>`}).join("")||`<tr><td colspan="11">No parts match.</td></tr>`;
-  renderCap();$("priceList").innerHTML=Object.keys(USE).map(p=>`<tr><td>${esc(PARTS[p])}</td><td class="r">${money(PRICES[p]??0)}</td></tr>`).join("");$("undo").disabled=!undoStack.length}
+  renderSeg();renderCap();$("priceList").innerHTML=Object.keys(USE).map(p=>`<tr><td>${esc(PARTS[p])}</td><td class="r">${money(PRICES[p]??0)}</td></tr>`).join("");$("undo").disabled=!undoStack.length}
+// ---------- restock + segmented ordering what-if ----------
+function lastIncoming(k,units){let t=NOW;for(const[p,per]of Object.entries(DRONES[k].bom)){let need=units*per-R.pool[p];if(need<=0)continue;for(const l of(R.lots[p]||[]).filter(l=>l.q>0)){if(need<=0)break;need-=l.q;t=Math.max(t,l.a)}}return t}
+function segSim(k,Q,N,sp){const D=DRONES[k],T=S.times[k],perMin=T.b+T.t,lead=S.settings.lead;Q=Math.max(1,Math.round(Q));
+  const n0=Math.min(Q,buildable(R.pool,k).n),nA=Math.max(n0,Math.min(Q,buildable(R.al,k).n)),inT=nA>n0?lastIncoming(k,nA):NOW,U=Q-nA;
+  const sizes=[];if(U>0){const n=Math.max(1,Math.min(N,U));for(let i=0;i<n;i++)sizes.push(Math.floor(U/n)+(i<U%n?1:0))}
+  const bought={};let cum=nA;
+  const segs=sizes.map((u,i)=>{cum+=u;const placed=NOW+i*sp*DAY,arrive=placed+lead*DAY;let cost=0;const lines=[];
+    for(const[p,per]of Object.entries(D.bom)){const need=Math.max(0,per*cum-R.al[p]),have=bought[p]||0;if(need>have){const m=S.inv[p].mult||1,q=Math.ceil((need-have)/m)*m;bought[p]=have+q;cost+=q*(PRICES[p]??0);lines.push({p,q})}}
+    return{i,u,placed,arrive,cost,lines}});
+  const chunks=[];if(n0)chunks.push({u:n0,t:NOW,lab:"In stock"});if(nA>n0)chunks.push({u:nA-n0,t:inT,lab:"Open POs"});segs.forEach((g,i)=>chunks.push({u:g.u,t:g.arrive,lab:segs.length>1?`Seg ${i+1}`:"New parts",g}));
+  let cur=lineFree(k);for(const c of chunks){c.start=align(Math.max(cur,c.t));c.fin=addWorkMin(c.start,c.u*perMin);c.idle=Math.max(0,c.start-c.t);cur=c.fin;if(c.g){c.g.start=c.start;c.g.fin=c.fin;c.g.idle=c.idle}}
+  const ready=addWorkMin(cur,Math.ceil(Q/50)*T.p),del=ready+S.settings.transit*DAY;
+  const first=chunks.length?addWorkMin(chunks[0].fin,Math.ceil(chunks[0].u/50)*T.p)+S.settings.transit*DAY:del;
+  const months={};for(const g of segs){const d=new Date(g.placed),key=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;months[key]=(months[key]||0)+g.cost}
+  const total=segs.reduce((a,g)=>a+g.cost,0),peak=Math.max(0,...Object.values(months)),m30=segs.filter(g=>g.placed<NOW+30*DAY).reduce((a,g)=>a+g.cost,0);
+  const idleCost=segs.reduce((a,g)=>a+g.cost*(g.idle/DAY),0),idleDays=total?idleCost/total:0;
+  const lineWait=chunks.reduce((a,c,i)=>i===0?a:a+Math.max(0,c.start-chunks[i-1].fin),0);
+  return{Q,n0,nA,inT,U,segs,chunks,ready,del,first,total,months,peak,m30,idleDays,lineWait}}
+const gl=ms=>ms<=0?"0":ms<DAY?`${Math.round(ms/36e5)} h`:`${(ms/DAY).toFixed(ms<10*DAY?1:0)} d`;
+function laneHTML(sim,t0,t1,label){const pc=t=>Math.max(0,Math.min(100,(t-t0)/(t1-t0)*100));
+  return`<div class="lane"><div class="ln">${label}</div><div class="strip">${sim.chunks.map(c=>`<div style="left:${pc(c.start)}%;width:${Math.max(.8,pc(c.fin)-pc(c.start))}%;background:${c.g?"#1d2bd8":c.lab==="Open POs"?"#0f8b8d":"#5d6170"}" title="${esc(c.lab)}: ${c.u} drones, ${fDT(c.start)} to ${fDT(c.fin)}">${esc(c.lab)} · ${c.u}</div>`).join("")}${sim.segs.map(g=>`<span class="arr" style="left:${pc(g.arrive)}%" title="Parts for ${g.u} drones arrive ${fD(g.arrive)}"></span>`).join("")}</div></div>`}
+function renderSeg(){const sg=S.seg,k=sg.k,D=DRONES[k],Q=sl[k];if(document.activeElement!==$("sg-q"))$("sg-q").value=Q;$("sg-n").value=sg.n;if(document.activeElement!==$("sg-sp"))$("sg-sp").value=sg.sp;if(document.activeElement!==$("sg-b"))$("sg-b").value=sg.budget||"";
+  $("segTabs").innerHTML=DK.map(d=>{const ds=droneStatus(d),need=restockRows(d,sl[d]).filter(r=>r.flag).length;return`<button role="tab" data-sk="${d}" aria-selected="${d===k}"><span class="key" style="background:${DRONES[d].c};display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:8px"></span>${esc(DRONES[d].name)} <span class="pill p-${ds.c}" style="margin-left:6px">${need?`${need} to restock`:ds.t}</span></button>`}).join("");
+  const B=segSim(k,Q,1,0),G=segSim(k,Q,sg.n,sg.sp),delay=G.del-B.del,bud=+sg.budget||0;
+  const mkeys=[...new Set([...Object.keys(B.months),...Object.keys(G.months)])].sort(),mmax=Math.max(1,...mkeys.map(m=>Math.max(B.months[m]||0,G.months[m]||0))),mlab=m=>{const[y,mo]=m.split("-");return new Date(+y,+mo-1,1).toLocaleDateString(undefined,{month:"short",year:"numeric"})};
+  const card=(X,lab,sel)=>`<div class="cmpc${sel?" sel":""}"><div class="lbl">${lab}</div><div class="big">${fD(X.del)}</div><div class="note" style="margin:-4px 0 8px">customer delivery, full ${X.Q} drones · ${Math.ceil((X.del-NOW)/DAY)} days</div>
+    ${X.n0&&X.n0<X.Q?`<div class="kv"><span>First ${X.n0} from stock delivered</span><span>${fD(X.first)}</span></div>`:""}
+    <div class="kv"><span>Parts to buy (rounded to order multiples)</span><span>${money(X.total)}${X.segs.length>1?` in ${X.segs.length} POs`:X.segs.length?" in 1 PO":""}</span></div>
+    <div class="kv"><span>Spent in the next 30 days</span><span style="color:${bud&&X.m30>bud?"var(--red)":"inherit"}">${money(X.m30)}</span></div>
+    <div class="kv"><span>Highest single month</span><span style="color:${bud&&X.peak>bud?"var(--red)":"inherit"}">${money(X.peak)}</span></div>
+    <div class="kv"><span>Parts sit waiting for the line</span><span>${X.total?`avg ${gl(X.idleDays*DAY)}`:"—"}</span></div>
+    <div class="kv"><span>Build paused waiting on parts</span><span style="color:${X.lineWait>36e5?"var(--amb)":"inherit"}">${gl(X.lineWait)}</span></div></div>`;
+  let verdict;if(!B.segs.length)verdict=`No purchase needed: stock${B.nA>B.n0?" and open POs":""} cover all ${Q} drones, so segmenting changes nothing.`;
+  else if(sg.n<=1)verdict=`Bulk: one PO of ${money(B.total)} today. Choose 2–6 segments to compare.`;
+  else if(delay<=36e5)verdict=`Same delivery, ${money(Math.max(0,B.peak-G.peak))} less in the peak month. Manufacturing time sets the pace, so the later segments arrive before the line needs them.`;
+  else verdict=`Segmenting delays delivery by ${gl(delay)} but cuts the peak month by ${money(Math.max(0,B.peak-G.peak))}. The build pauses ${gl(Math.max(0,G.lineWait-B.lineWait))} longer than bulk waiting for later segments; fewer days between POs (try "Match line pace") closes the gap.`;
+  const t1=Math.max(B.del,G.del),t0=NOW;
+  $("segRes").innerHTML=`<div class="verdict2">${verdict}</div>
+    <div class="cmp">${card(B,"Bulk: all parts ordered today",sg.n<=1)}${card(G,sg.n>1?`Segmented: ${G.segs.length||sg.n} POs, ${sg.sp} days apart`:"Segmented (choose 2+ segments)",sg.n>1)}</div>
+    ${B.segs.length?`${laneHTML(B,t0,t1,`Bulk line schedule (red marks = parts arrive)`)}${laneHTML(G,t0,t1,`Segmented line schedule`)}<div class="qs note" style="display:flex;justify-content:space-between"><span>Now</span><span>${fD(t1)}</span></div>`:""}
+    ${G.segs.length>1?`<div class="scroll" style="margin-top:14px"><table class="mini" style="min-width:640px"><thead><tr><th>Segment</th><th>Place PO</th><th>Parts arrive</th><th class="r">Drones covered</th><th class="r">Cost</th><th>On the line</th><th>Waits for line</th></tr></thead><tbody>${G.segs.map((g,i)=>`<tr><td>${i+1}</td><td class="nw">${fD(g.placed)}</td><td class="nw">${fD(g.arrive)}</td><td class="r">${g.u}</td><td class="r">${money(g.cost)}</td><td class="nw">${fD(g.start)} → ${fD(g.fin)}</td><td class="nw">${gl(g.idle)}</td></tr>`).join("")}</tbody></table></div>`:""}
+    ${mkeys.length?`<div style="margin-top:14px"><strong style="font-size:14px">Parts spend by month</strong>${bud?` <span class="note">budget ${money(bud)}/month</span>`:""}${mkeys.map(m=>`<div class="cash"><span>${mlab(m)}</span><span class="bars"><i style="width:${(B.months[m]||0)/mmax*100}%;background:var(--mut)" title="Bulk ${money(B.months[m]||0)}"></i><i style="width:${(G.months[m]||0)/mmax*100}%;background:var(--acc)" title="Segmented ${money(G.months[m]||0)}"></i></span><span class="r" style="text-align:right">${money(G.months[m]||0)}</span></div>`).join("")}<div class="note"><span style="display:inline-block;width:10px;height:8px;background:var(--mut);border-radius:2px"></span> bulk · <span style="display:inline-block;width:10px;height:8px;background:var(--acc);border-radius:2px"></span> segmented (amount shown)</div></div>`:""}
+    ${G.segs.length?`<div class="btns" style="margin-top:12px"><button class="pri" id="sg-place">Place ${G.segs.length>1?"segment 1":"the"} PO now · ${money(G.segs[0].cost)}</button>${G.segs.length>1?`<span class="note">Segments 2–${G.segs.length} are a plan: place each on its date above.</span>`:""}</div>`:""}`;
+  const rows=restockRows(k,Q),show=$("sg-all").checked?rows:rows.filter(r=>r.flag);
+  $("segParts").innerHTML=show.length?`<table class="mini" style="min-width:760px"><thead><tr><th>Part</th><th class="r">Per drone</th><th class="r">Needed for ${Q}</th><th class="r">Free</th><th class="r">Incoming</th><th class="r">To buy</th><th class="r">Bulk cost</th><th class="r">Covers</th><th>Status</th></tr></thead><tbody>${show.map(r=>`<tr><td>${esc(PARTS[r.p])}${Object.keys(USE[r.p]).length>1?' <span class="note">· shared</span>':""}</td><td class="r">${r.per}</td><td class="r">${r.need}</td><td class="r">${r.free}</td><td class="r">${r.inc||"—"}</td><td class="r"><strong>${r.buy||"—"}</strong></td><td class="r">${r.buy?money(r.cost):"—"}</td><td class="r">${r.cov}</td><td>${r.buy?`<span class="pill p-red">Buy for this order</span>`:r.alert?`<span class="pill p-amb">Below reorder point</span>`:`<span class="pill p-ok">OK</span>`}</td></tr>`).join("")}</tbody></table>`:`<p class="note">No parts need restocking for ${Q} × ${esc(D.name)}: stock and open POs cover it and every part is above the reorder point.</p>`;
+  const pb=$("sg-place");if(pb)pb.addEventListener("click",()=>{const g=G.segs[0];act(`Placed ${G.segs.length>1?`segment 1 of ${G.segs.length}`:"PO"} for ${Q} × ${D.name}: ${g.lines.length} parts, ${money(g.cost)}`,()=>{for(const l of g.lines)S.lots.push({id:S.nextLot++,p:l.p,q:l.q,t:Date.now(),car:"",trk:"",eta:""})})})}
+function restockRows(k,Q){return Object.entries(DRONES[k].bom).map(([p,per])=>{const need=per*Q,free=R.pool[p],inc=R.al[p]-R.pool[p],short=Math.max(0,need-R.al[p]),m=S.inv[p].mult||1,buy=short?Math.ceil(short/m)*m:0,pr=partRow(R.pool,p);
+  return{p,per,need,free,inc,buy,cost:buy*(PRICES[p]??0),cov:pr.cov,alert:pr.alert,flag:buy>0||pr.alert}}).sort((a,b)=>(b.buy>0)-(a.buy>0)||(b.alert-a.alert)||b.cost-a.cost)}
+$("segTabs").addEventListener("click",e=>{const b=e.target.closest("[data-sk]");if(!b)return;S.seg.k=b.dataset.sk;save();renderSeg()});
+$("sg-q").addEventListener("change",e=>{const k=S.seg.k,v=Math.max(1,Math.min(2000,Math.round(+e.target.value||1)));sl[k]=v;const r=$("s-"+k);if(r)r.value=Math.min(500,v);renderQuote(k);renderSeg()});
+$("sg-n").addEventListener("change",e=>{S.seg.n=+e.target.value;save();$("sg-msg").textContent="";renderSeg()});
+$("sg-sp").addEventListener("change",e=>{S.seg.sp=Math.max(1,Math.round(+e.target.value||1));save();$("sg-msg").textContent="";renderSeg()});
+$("sg-b").addEventListener("change",e=>{S.seg.budget=Math.max(0,+e.target.value||0);save();renderSeg()});
+$("sg-all").addEventListener("change",renderSeg);
+$("sg-pace").addEventListener("click",()=>{const k=S.seg.k,T=S.times[k],sim=segSim(k,sl[k],1,0);if(!sim.U){$("sg-msg").textContent="Nothing to buy for this order size.";return}
+  const n=Math.max(2,S.seg.n),u=Math.ceil(sim.U/n),workDays=u*(T.b+T.t)/(S.settings.hpd*60),sp=Math.max(1,Math.ceil(workDays*7/5));
+  S.seg.n=n;S.seg.sp=sp;save();$("sg-msg").textContent=`Each segment covers about ${u} drones, about ${workDays.toFixed(1)} work days on the line, so POs ${sp} days apart keep parts arriving as the line needs them.`;renderSeg()});
+$("sg-fit").addEventListener("click",()=>{const k=S.seg.k,bud=+S.seg.budget||0;if(!bud){$("sg-msg").textContent="Enter a monthly parts budget first.";return}
+  const B=segSim(k,sl[k],1,0);let best=null;for(let n=1;n<=6;n++)for(const sp of[7,14,21,30,35]){const G=segSim(k,sl[k],n,sp);if(G.peak<=bud){const sc=G.del;if(!best||sc<best.del||(sc===best.del&&n<best.n))best={n,sp,del:G.del,peak:G.peak}}}
+  if(!best){$("sg-msg").textContent=`No split of up to 6 POs keeps every month under ${money(bud)}. Even one segment of this order costs more; raise the budget or order fewer drones.`;return}
+  S.seg.n=best.n;S.seg.sp=best.sp;save();$("sg-msg").textContent=`${best.n===1?"One PO":`${best.n} POs, ${best.sp} days apart,`} keeps every month at or under ${money(bud)} (peak ${money(best.peak)}). Delivery ${fD(best.del)}, ${gl(Math.max(0,best.del-B.del))} later than bulk.`;renderSeg()});
 // ---------- inventory capacity (parts only) ----------
 function fulfill(r){let n=r.o.q;for(const[p,per]of Object.entries(DRONES[r.o.d].bom))n=Math.min(n,Math.floor(r.alloc[p]/per));return n}
 let PLAN=[];
@@ -452,6 +564,7 @@ for(const id of["n-drone","n-qty","n-due"])$(id).addEventListener("input",render
 $("n-add").addEventListener("click",()=>{const d=$("n-drone").value,q=Math.max(1,+$("n-qty").value||1),due=$("n-due").value;
   act(`New order: ${q} × ${DRONES[d].name}${due?` needed by ${fD(endOfDay(due))}`:""}`,()=>{S.orders.push({id:S.nextId++,d,q,rec:Date.now(),due})})});
 $("gauges").addEventListener("input",e=>{const k=e.target.dataset.k;if(!k)return;sl[k]=+e.target.value;renderQuote(k)});
+$("gauges").addEventListener("toggle",e=>{const d=e.target;if(!d.dataset||!d.dataset.k)return;if(d.open)OPEN.add(d.dataset.k);else OPEN.delete(d.dataset.k)},true);
 const byId=id=>S.orders.findIndex(o=>o.id===+id);
 $("qbody").addEventListener("click",e=>{const b=e.target.closest("button[data-qa]");if(!b)return;const i=byId(b.dataset.id),o=S.orders[i];if(!o)return;
   if(b.dataset.qa==="up")act(`Moved ${o.q} × ${DRONES[o.d].name} up the queue`,()=>{[S.orders[i-1],S.orders[i]]=[S.orders[i],S.orders[i-1]]});

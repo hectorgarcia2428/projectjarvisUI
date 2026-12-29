@@ -31,18 +31,21 @@ Drones covered: Vandal Werx Marauder 10", Vandal Werx Marauder 7", UI T100 and U
                                  │            ▼
         ┌────────────────────────┴────────────────────────────────────┐
         │ web/dist/  (static pages; one tabbed shell: index.html)      │
-        │  • control_room.html  stock gauges, queue, delivery quotes,  │
-        │                       capacity vs open orders, purchase plan,│
-        │                       shipment tracking, "Export to Jarvis"  │
+        │  • control_room.html  "Inventory analysis" tab: drone status  │
+        │                       overview (expandable gauges, slider,   │
+        │                       delivery curve), restock + segmented   │
+        │                       ordering what-if, queue, capacity vs   │
+        │                       open orders, purchase plan, shipments, │
+        │                       "Export to Jarvis"                     │
         │  • todo.html          day-by-day production to-do list       │
         │  • workbench.html     runs the real engine in the browser    │
         │                       (Pyodide) to edit code/BOM/data live   │
         └─────────────────────────────────────────────────────────────┘
 ```
 
-**One record format connects everything.** The control room's *Export to Jarvis* box produces a JSON record (`format: "jarvis-control-room/1"`) with stock, PO shipments, the production queue, production minutes, settings and a computed snapshot. The Python engine reads and writes the same record, and the to-do page and workbench load it. The engine and the control room were checked against each other: for the same moment in time they give identical buildable counts, queue dates and reorder alerts.
+**One record format connects everything.** The Inventory analysis page's *Export to Jarvis* box produces a JSON record (`format: "jarvis-control-room/1"`) with stock, PO shipments, the production queue, production minutes, settings and a computed snapshot. The Python engine reads and writes the same record, and the to-do page and workbench load it. The engine and the control room were checked against each other: for the same moment in time they give identical buildable counts, queue dates and reorder alerts.
 
-There is **no ERP integration** (Odoo is not used). Stock, orders and shipments are entered in the control room or exported from the in-house software in the record format above. **Prices are hard-coded**, and **every part has the same supplier lead time (28 days)** regardless of quantity.
+There is **no ERP integration** (Odoo is not used). Stock, orders and shipments are entered on the Inventory analysis page or exported from the in-house software in the record format above. **Prices are hard-coded**, and **every part has the same supplier lead time (28 days)** regardless of quantity.
 
 ### Core rules
 
@@ -57,9 +60,15 @@ There is **no ERP integration** (Odoo is not used). Stock, orders and shipments 
 | Line time | `qty × (build + flight test) + ceil(qty / 50) × pack` minutes, Monday–Friday shifts; one shared line by default |
 | Queue | An order waiting on parts steps aside so the line keeps working |
 | Delivery quote | Queue wait → parts wait (open shipments first, then new purchases at lead time) → line time → transit |
+| Drone status | Shortage (open orders need unordered parts, or nothing free) · Buy soon (orders wait on POs, parts below reorder point, or under the threshold) · OK |
+| Segmented ordering what-if | Split the parts for a new order into 1–6 POs spaced N days apart (each still 28-day lead); compares customer delivery, spend in the next 30 days, highest month, idle parts and build pauses against one bulk PO; "Match line pace" and "Fit to budget" suggest a split |
 | To-do page | Build minutes per drone; flashing and flight testing per batch of 25; per-day hours (overtime / short days); ticked tasks re-plan everything after them |
 
 ---
+
+## Integrating into the `control room` repo
+
+See [`docs/INTEGRATION_GUIDE.md`](docs/INTEGRATION_GUIDE.md): a phase-by-phase guide for Claude Code, the list of placeholder and bridged inputs (manufacturing analytics, stock, orders, prices), the gap register, business rules R1–R19 and golden tests.
 
 ## Repository layout
 
@@ -72,12 +81,14 @@ There is **no ERP integration** (Odoo is not used). Stock, orders and shipments 
 │   └── inventory.csv                    # sample stock counts (fallback input)
 ├── web/
 │   ├── src/                             # page templates (edit these)
-│   │   ├── index.html                   # tab shell: Control room · To-do · Workbench
+│   │   ├── index.html                   # tab shell: Inventory analysis · To-do · Workbench
 │   │   ├── control_room.tmpl.html
 │   │   ├── todo.tmpl.html
 │   │   ├── workbench.tmpl.html
 │   │   └── consts.js                    # part names, BOMs, sample stock, PRICES, lead time
 │   └── dist/                            # built pages (host these)
+├── docs/
+│   └── INTEGRATION_GUIDE.md             # guide for integrating into the control room repo
 ├── build.py                             # web/src (+ engine files) → web/dist
 ├── requirements.txt
 └── README.md
@@ -133,10 +144,10 @@ Serve `web/dist/` from any static web server (the tab shell loads the pages in i
 ```bash
 cd web/dist
 python3 -m http.server 8000
-# open http://localhost:8000/#control-room   (or #to-do, #workbench)
+# open http://localhost:8000/#inventory-analysis   (or #to-do, #workbench; old #control-room links still work)
 ```
 
-Each browser keeps its own copy of page data (localStorage); pages do not share data automatically. To move data between them, use **Export to Jarvis** in the control room and the **Load** boxes on the other pages.
+Each browser keeps its own copy of page data (localStorage); pages do not share data automatically. To move data between them, use **Export to Jarvis** on the Inventory analysis page, and the **Load** boxes on the other pages.
 
 After editing anything in `web/src/` or `engine/`, rebuild:
 
@@ -153,8 +164,8 @@ python build.py
 | **Prices** (hard-coded) | `engine/bom.json` → `prices` **and** `web/src/consts.js` → `PRICES`. Keep both in step, then `python build.py`. |
 | **Supplier lead time** (all parts) | `engine/bom.json` → `supplier_lead_time_days` and `consts.js` → `LEAD_DAYS_DEFAULT` (default 28); also adjustable in each page's settings |
 | BOMs and parts | `engine/bom.json` → `parts`, `drones` and `consts.js` → `PARTS`, `DRONES` |
-| Reorder level / baseline, capacity threshold, line hours, shift start, transit days, shared vs per-drone line | Settings in the control room (exported in the record) |
-| Production minutes | Control room settings (build, flight test per unit, pack per 50); to-do page (build per drone, flashing and flight testing per batch of 25) |
+| Reorder level / baseline, capacity threshold, line hours, shift start, transit days, shared vs per-drone line | Settings on the Inventory analysis page (exported in the record) |
+| Production minutes | Inventory analysis settings (build, flight test per unit, pack per 50); to-do page (build per drone, flashing and flight testing per batch of 25) |
 
 ### BOM assumptions to confirm
 Listed in `engine/bom.json` → `assumptions`:
@@ -175,7 +186,7 @@ Listed in `engine/bom.json` → `assumptions`:
 
 - Sample data throughout; BOM assumptions above are unconfirmed.
 - Page data lives in each browser; there is no shared database or multi-user state.
-- The planning logic exists in three places (Python engine, control room JS, to-do JS) and must be kept in step.
+- The planning logic exists in three places (Python engine, Inventory analysis JS, to-do JS); drone status, segmented ordering, capacity/purchase plan and the to-do planner exist only in JS so far and must be kept in step.
 - Parts supplied by a customer for their own drones are not yet modeled separately from company stock.
 - No headcount, parallel stations, holidays, setup times or yield/failure rates in the schedule.
 - Tracking numbers and ETAs are entered by hand (no carrier integration).

@@ -27,7 +27,7 @@ iframe[hidden]{display:none}
 <div class="bar">
   <div class="nm">Jarvis<span>Unmanned Industries</span></div>
   <nav aria-label="Pages">
-    <a href="#control-room" data-v="control-room">Control room</a>
+    <a href="#inventory-analysis" data-v="inventory-analysis">Inventory analysis</a>
     <a href="#to-do" data-v="to-do">Production to-do</a>
     <a href="#workbench" data-v="workbench">Engine workbench</a>
   </nav>
@@ -35,16 +35,17 @@ iframe[hidden]{display:none}
 <main id="main"></main>
 <script>
 {
-const V={"control-room":{src:"control_room.html",t:"Jarvis inventory control room"},"to-do":{src:"todo.html",t:"Jarvis production to-do"},"workbench":{src:"workbench.html",t:"Jarvis engine workbench"}};
+const V={"inventory-analysis":{src:"control_room.html",t:"Jarvis inventory analysis"},"to-do":{src:"todo.html",t:"Jarvis production to-do"},"workbench":{src:"workbench.html",t:"Jarvis engine workbench"}};
 const frames={};
-function show(v){if(!V[v])v="control-room";
+const ALIAS={"control-room":"inventory-analysis"};
+function show(v){v=ALIAS[v]||v;if(!V[v])v="inventory-analysis";
   if(!frames[v]){const f=document.createElement("iframe");f.src=V[v].src;f.title=V[v].t;document.getElementById("main").appendChild(f);frames[v]=f}
   for(const[k,f]of Object.entries(frames))f.hidden=k!==v;
   document.querySelectorAll("nav a").forEach(a=>a.setAttribute("aria-current",a.dataset.v===v?"page":"false"))}
 function route(){show(location.hash.slice(1))}
 window.addEventListener("hashchange",route);
 document.querySelector("nav").addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;e.preventDefault();if(location.hash!=="#"+a.dataset.v){try{location.hash=a.dataset.v}catch(_){}}show(a.dataset.v)});
-window.addEventListener("message",e=>{const v=e.data&&e.data.jarvisGo;if(V[v]){try{location.hash=v}catch(_){}show(v)}});
+window.addEventListener("message",e=>{let v=e.data&&e.data.jarvisGo;v=ALIAS[v]||v;if(V[v]){try{location.hash=v}catch(_){}show(v)}});
 route();
 }
 </script></body></html>
